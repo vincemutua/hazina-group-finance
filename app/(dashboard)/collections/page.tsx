@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
+import { Plus } from "lucide-react";
 import { getInbox } from "@/lib/data/inbox";
 import { eatDate } from "@/lib/data/time";
 import { formatWhenEAT } from "@/lib/format";
@@ -7,27 +9,37 @@ import { Inbox } from "@/components/inbox/inbox";
 
 export const metadata: Metadata = { title: "To sort" };
 
-export default function CollectionsPage() {
+export default function CollectionsPage({ searchParams }: PageProps<"/collections">) {
   return (
     <div className="flex flex-col gap-(--space-stack)">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">To sort</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Who sent it, which members it&apos;s for, and what for. Hazina suggests; you confirm.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">To sort</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Who sent it, which members it&apos;s for, and what for. Hazina suggests; you confirm.
+          </p>
+        </div>
+        <Link
+          href="/collections/new"
+          className="flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
+        >
+          <Plus className="size-4" /> Add entry
+        </Link>
       </div>
       <Suspense fallback={<InboxSkeleton />}>
-        <InboxLoader />
+        <InboxLoader searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function InboxLoader() {
-  const data = await getInbox(); // request-time (connection() + signed-in check inside)
+async function InboxLoader({ searchParams }: { searchParams: PageProps<"/collections">["searchParams"] }) {
+  const [data, params] = await Promise.all([getInbox(), searchParams]); // request-time, signed-in only
+  // ?payment=123 opens that payment first (used after "Add entry").
+  const focus = Number(Array.isArray(params.payment) ? params.payment[0] : params.payment) || null;
   const today = eatDate(new Date());
   const when = Object.fromEntries(data.payments.map((p) => [p.id, formatWhenEAT(p.occurredAt, today)]));
-  return <Inbox data={data} when={when} />;
+  return <Inbox data={data} when={when} focusId={focus} />;
 }
 
 function InboxSkeleton() {

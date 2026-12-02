@@ -93,3 +93,16 @@ export function compareNames(a: string, b: string): NameMatch {
 export function surname(name: string): string {
   return normalizeName(name).split(" ").at(-1) ?? "";
 }
+
+/**
+ * Phone numbers are kept in M-PESA statement style, "0742***520", whatever form they arrive in
+ * ("0742123520", "+254742123520", "254742***520"). Partly masked input keeps its visible digits.
+ * Returns "" when there's nothing usable.
+ */
+export function maskPhone(raw: string): string {
+  let s = raw.replace(/[\s-]/g, "");
+  if (s.startsWith("+")) s = s.slice(1);
+  if (s.startsWith("254")) s = "0" + s.slice(3);
+  if (!/^0[17][\d*]{8}$/.test(s)) return "";
+  return `${s.slice(0, 4)}***${s.slice(-3)}`;
+}

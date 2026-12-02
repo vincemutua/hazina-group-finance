@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Inbox as InboxIcon, Sparkles, UserPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -15,12 +16,14 @@ import { toInput, type Line } from "./model";
 
 const isDesktop = () => typeof window !== "undefined" && window.matchMedia("(min-width: 64rem)").matches;
 
-export function Inbox({ data, when }: { data: InboxData; when: Record<number, string> }) {
+export function Inbox({ data, when, focusId = null }: { data: InboxData; when: Record<number, string>; focusId?: number | null }) {
   // Sorted payments disappear at once; the server list catches up after refresh().
   const [hidden, setHidden] = useState<Set<number>>(new Set());
   const payments = data.payments.filter((p) => !hidden.has(p.id));
-  const [selectedId, setSelectedId] = useState<number | null>(payments[0]?.id ?? null);
-  const [sheetOpen, setSheetOpen] = useState(false);
+  const focused = focusId != null && payments.some((p) => p.id === focusId) ? focusId : null;
+  const [selectedId, setSelectedId] = useState<number | null>(focused ?? payments[0]?.id ?? null);
+  // Arriving from "Add entry" on a phone: open the new payment straight away.
+  const [sheetOpen, setSheetOpen] = useState(() => focused != null && typeof window !== "undefined" && !isDesktop());
 
   const selected = payments.find((p) => p.id === selectedId) ?? payments[0] ?? null;
   const waiting = payments.reduce((s, p) => s + p.amount, 0);
@@ -67,6 +70,7 @@ export function Inbox({ data, when }: { data: InboxData; when: Record<number, st
         </span>
         <p className="text-lg font-semibold">All sorted</p>
         <p className="max-w-sm text-sm text-muted-foreground">New M-PESA payments land here. Each one you sort teaches Hazina who pays for whom.</p>
+        <Link href="/collections/new" className="mt-2 text-sm font-medium text-primary underline-offset-4 hover:underline">Add cash or a missed payment</Link>
       </div>
     );
   }

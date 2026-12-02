@@ -37,3 +37,8 @@ export function monthLabels(ym: string) {
   const d = new Date(ym + "-01T00:00:00Z");
   return { short: monthShort.format(d), long: monthLong.format(d) };
 }
+
+/** A moment as East Africa local "YYYY-MM-DDTHH:mm" (for date and time inputs). */
+export function eatLocal(at: Date): string {
+  return new Date(at.getTime() + EAT_OFFSET_MS).toISOString().slice(0, 16);
+}
