@@ -45,3 +45,6 @@ next-env.d.ts
 /docs/
 CLAUDE.md
 .claude/settings.local.json
+
+# local PGlite database
+/.data/
