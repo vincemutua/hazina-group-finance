@@ -2,7 +2,9 @@ import { Suspense } from "react";
 import { TopBar } from "@/components/dashboard/top-bar";
 import { BottomTabBar } from "@/components/dashboard/bottom-tab-bar";
 import { BellLink } from "@/components/dashboard/bell-link";
+import { AccountMenu, AccountMenuSkeleton } from "@/components/dashboard/account-menu";
 import { getUnsortedCount } from "@/lib/data/dashboard";
+import { requireUser } from "@/lib/auth/session";
 
 export default function DashboardLayout({ children }: LayoutProps<"/">) {
   return (
@@ -11,6 +13,11 @@ export default function DashboardLayout({ children }: LayoutProps<"/">) {
         bell={
           <Suspense fallback={<BellLink count={null} />}>
             <UnsortedBell />
+          </Suspense>
+        }
+        account={
+          <Suspense fallback={<AccountMenuSkeleton />}>
+            <Account />
           </Suspense>
         }
       />
@@ -24,4 +31,9 @@ export default function DashboardLayout({ children }: LayoutProps<"/">) {
 
 async function UnsortedBell() {
   return <BellLink count={await getUnsortedCount()} />;
+}
+
+async function Account() {
+  const user = await requireUser();
+  return <AccountMenu email={user.email} />;
 }

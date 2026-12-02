@@ -6,8 +6,11 @@ import { cn } from "@/lib/utils";
 import { isActive, navItems } from "./nav-items";
 import { ThemeToggle } from "./theme-toggle";
 
-/** `bell` is a server-rendered slot (the unsorted count streams in from the database). */
-export function TopBar({ bell }: { bell: React.ReactNode }) {
+/**
+ * `bell` and `account` are server-rendered slots: the unsorted count and the signed-in
+ * user stream in from the server behind their own Suspense boundaries.
+ */
+export function TopBar({ bell, account }: { bell: React.ReactNode; account: React.ReactNode }) {
   const pathname = usePathname();
 
   return (
@@ -47,12 +50,7 @@ export function TopBar({ bell }: { bell: React.ReactNode }) {
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
           <ThemeToggle />
           {bell}
-          <span
-            className="grid size-10 place-items-center rounded-full bg-secondary text-sm font-semibold ring-1 ring-border"
-            title="Treasurer"
-          >
-            TR
-          </span>
+          {account}
         </div>
       </div>
     </header>
