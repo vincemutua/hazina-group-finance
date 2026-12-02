@@ -103,3 +103,19 @@ export function formatCalendarDay(isoDate: string, { weekday = true } = {}): str
   const d = new Date(isoDate + "T00:00:00Z");
   return (weekday ? utcDayFormatter : utcShortFormatter).format(d).replace(",", "");
 }
+
+const eatTime = new Intl.DateTimeFormat("en-GB", { timeZone: EAT, hour: "2-digit", minute: "2-digit", hour12: false });
+const eatDayLabel = new Intl.DateTimeFormat("en-GB", { timeZone: EAT, weekday: "short", day: "numeric", month: "short" });
+const eatYmd = new Intl.DateTimeFormat("en-CA", { timeZone: EAT, year: "numeric", month: "2-digit", day: "2-digit" });
+
+/**
+ * "Today, 09:14" / "Yesterday, 21:47" / "Sat 29 Nov, 20:05" in East Africa Time.
+ * `today` is the current EAT date (YYYY-MM-DD) from the server, so labels never depend on the device clock.
+ */
+export function formatWhenEAT(at: string | Date, today: string): string {
+  const d = new Date(at);
+  const day = eatYmd.format(d);
+  const yesterday = new Date(Date.parse(today + "T00:00:00Z") - 86_400_000).toISOString().slice(0, 10);
+  const label = day === today ? "Today" : day === yesterday ? "Yesterday" : eatDayLabel.format(d).replace(",", "");
+  return `${label}, ${eatTime.format(d)}`;
+}

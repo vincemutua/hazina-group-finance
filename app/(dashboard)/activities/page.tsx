@@ -8,7 +8,7 @@ export default function Page() {
     <ComingSoon
       title="Activities"
       phase="Phase 4 · Activities"
-      description="Activity fees and a live Paid / Owing list per child, including instalments, credits and refunds."
+      description="Activity fees and a live Paid / Owing list per member, including instalments, credits and refunds."
     />
   );
 }
