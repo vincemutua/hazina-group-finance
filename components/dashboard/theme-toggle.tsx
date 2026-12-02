@@ -18,8 +18,8 @@ export function ThemeToggle() {
       aria-label="Toggle light or dark mode"
       title="Toggle light or dark mode"
     >
-      <Sun className="size-[18px] dark:hidden" />
-      <Moon className="hidden size-[18px] dark:block" />
+      <Sun className="size-4.5 dark:hidden" />
+      <Moon className="hidden size-4.5 dark:block" />
     </button>
   );
 }
