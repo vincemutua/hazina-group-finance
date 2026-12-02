@@ -1,4 +1,6 @@
 // Drizzle schema (docs/requirements.md §7).
+// Every table has RLS on with no policies, so Supabase's public Data API cannot read
+// them. The app connects as the database owner (DATABASE_URL), which bypasses RLS.
 // Money is always integer cents (bigint, read as a JS number: safe up to ~Ksh 90 trillion).
 // Timestamps are stored in UTC (timestamptz) and shown in East Africa Time.
 
@@ -39,7 +41,7 @@ export const accounts = pgTable("accounts", {
   openingBalance: cents("opening_balance").notNull().default(0),
   openingDate: date("opening_date").notNull(),
   createdAt: createdAt(),
-});
+}).enableRLS();
 
 export const categories = pgTable("categories", {
   id: serial("id").primaryKey(),
@@ -49,7 +51,7 @@ export const categories = pgTable("categories", {
   /** Whether allocations in this category are for a member (registration, activity payment). */
   perMember: boolean("per_member").notNull().default(false),
   sortOrder: integer("sort_order").notNull().default(0),
-});
+}).enableRLS();
 
 export const members = pgTable(
   "members",
@@ -61,7 +63,7 @@ export const members = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("members_full_name_idx").on(t.fullName)],
-);
+).enableRLS();
 
 /**
  * A person who sends money (often a parent). Identified by their normalised
@@ -79,7 +81,7 @@ export const payers = pgTable(
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("payers_identity_idx").on(t.normalizedName, t.phoneMasked)],
-);
+).enableRLS();
 
 /** Remembered payer -> member links, strengthened each time the treasurer confirms one. */
 export const payerMembers = pgTable(
@@ -96,7 +98,7 @@ export const payerMembers = pgTable(
     lastConfirmedAt: timestamp("last_confirmed_at", { withTimezone: true }),
   },
   (t) => [primaryKey({ columns: [t.payerId, t.memberId] })],
-);
+).enableRLS();
 
 export const activities = pgTable(
   "activities",
@@ -110,7 +112,7 @@ export const activities = pgTable(
     createdAt: createdAt(),
   },
   (t) => [check("activities_fee_positive", sql`${t.feePerMember} IS NULL OR ${t.feePerMember} > 0`)],
-);
+).enableRLS();
 
 /** What M-PESA (or the treasurer, for cash) recorded. One row per transaction. */
 export const payments = pgTable(
@@ -140,7 +142,7 @@ export const payments = pgTable(
     index("payments_status_idx").on(t.status, t.occurredAt),
     index("payments_account_time_idx").on(t.accountId, t.occurredAt),
   ],
-);
+).enableRLS();
 
 /**
  * A piece of a payment assigned to a member and/or activity, under a category.
@@ -167,7 +169,7 @@ export const allocations = pgTable(
     index("allocations_member_idx").on(t.memberId),
     index("allocations_activity_idx").on(t.activityId),
   ],
-);
+).enableRLS();
 
 /** Money moved between the group's own lines (never income). Fees are tracked as costs. */
 export const transfers = pgTable("transfers", {
@@ -180,7 +182,7 @@ export const transfers = pgTable("transfers", {
     .references(() => payments.id, { onDelete: "cascade" }),
   feePaymentId: integer("fee_payment_id").references(() => payments.id, { onDelete: "set null" }),
   fee: cents("fee").notNull().default(0),
-});
+}).enableRLS();
 
 export const statementImports = pgTable("statement_imports", {
   id: serial("id").primaryKey(),
@@ -191,7 +193,7 @@ export const statementImports = pgTable("statement_imports", {
   periodEnd: date("period_end").notNull(),
   fileName: text("file_name").notNull(),
   importedAt: timestamp("imported_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}).enableRLS();
 
 // ---- Relations (for the relational query API) ----
 

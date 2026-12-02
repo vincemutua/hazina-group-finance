@@ -25,8 +25,10 @@ async function open(): Promise<Handle> {
   if (process.env.DATABASE_URL) {
     const { drizzle } = await import("drizzle-orm/postgres-js");
     const postgres = (await import("postgres")).default;
-    // Supabase's transaction pooler does not support prepared statements.
-    const client = postgres(process.env.DATABASE_URL, { prepare: false });
+    // Use Supabase's *session* pooler (port 5432). The transaction pooler (6543) hangs when
+    // postgres-js pipelines queries on one connection, which the dashboard's parallel reads do.
+    // max: 5 keeps each server instance well inside the free plan's pooler connection limit.
+    const client = postgres(process.env.DATABASE_URL, { prepare: false, max: 5 });
     return { db: drizzle(client, { schema }) as unknown as Db, close: () => client.end() };
   }
   const { PGlite } = await import("@electric-sql/pglite");
