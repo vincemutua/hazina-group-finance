@@ -8,13 +8,16 @@
     "start": "next start",
     "lint": "eslint",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
-    "db:push": "drizzle-kit push",
+    "db:migrate": "tsx db/migrate.mts",
     "db:studio": "drizzle-kit studio",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:seed": "tsx db/seed.mts",
+    "db:setup": "npm run db:migrate && npm run db:seed",
+    "db:reset": "tsx db/reset.mts && npm run db:setup"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@electric-sql/pglite": "^0.6.1",
     "@react-pdf/renderer": "^4.9.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
@@ -48,6 +51,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5"
   },
   "allowScripts": {

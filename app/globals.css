@@ -19,8 +19,10 @@
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
   --color-chart-5: var(--chart-5);
-  --color-gauge-pink: var(--gauge-pink);
-  --color-gauge-cyan: var(--gauge-cyan);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-series-4: var(--series-4);
   --color-success: var(--success);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
@@ -53,8 +55,8 @@
 
 /* Neutral palette: whites, greys and blacks. The "primary" colour is an
    inversion (near-black in light mode, near-white in dark mode), used for the
-   hero card, active pills and the first chart series. Green/red are kept for
-   money in/out; pink/cyan appear only in the spending gauge. */
+   hero card and active pills. Green/red mean good/bad deltas only.
+   Hue is reserved for data (see the --series-* and --seq-* tokens). */
 :root {
   color-scheme: light;
   --radius: 1.25rem;
@@ -83,14 +85,33 @@
   --input: oklch(0 0 0 / 12%);
   --ring: oklch(0.19 0 0 / 35%);
 
-  /* Charts: black-to-light-grey ramp */
-  --chart-1: oklch(0.22 0 0);
-  --chart-2: oklch(0.42 0 0);
-  --chart-3: oklch(0.6 0 0);
-  --chart-4: oklch(0.78 0 0);
-  --chart-5: oklch(0.88 0 0);
-  --gauge-pink: oklch(0.7 0.16 350);
-  --gauge-cyan: oklch(0.72 0.12 205);
+  /* ---- Data colour (the only colour in the UI) ----
+     Categorical slots in fixed order, validated with the dataviz skill's
+     validate_palette.js against the card surface (#ffffff): all hard checks
+     pass; slots 2-4 are < 3:1, so charts carry direct labels + a table view. */
+  --series-1: #257de0; /* blue   */
+  --series-2: #f47230; /* orange */
+  --series-3: #00b894; /* aqua   */
+  --series-4: #f2a600; /* yellow */
+  --chart-1: var(--series-1);
+  --chart-2: var(--series-2);
+  --chart-3: var(--series-3);
+  --chart-4: var(--series-4);
+  --chart-5: oklch(0.78 0 0);
+  /* Sequential (one hue, light -> dark = less -> more) */
+  --seq-0: oklch(0.948 0 0);
+  --seq-1: #cce3fd;
+  --seq-2: #84b9f3;
+  --seq-3: #338ced;
+  --seq-4: #1b64be;
+  --seq-5: #0e3d7e;
+  /* Meter: fill + lighter step of the same ramp as the track */
+  --meter-fill: #257de0;
+  --meter-track: #cce3fd;
+  /* Chart chrome */
+  --viz-grid: #ececec;
+  --viz-baseline: #c2c2c2;
+  --viz-deemph: oklch(0.72 0 0);
 
   --sidebar: oklch(1 0 0);
   --sidebar-foreground: oklch(0.17 0 0);
@@ -129,14 +150,28 @@
   --input: oklch(1 0 0 / 12%);
   --ring: oklch(0.95 0 0 / 40%);
 
-  /* Charts: white-to-dark-grey ramp */
-  --chart-1: oklch(0.94 0 0);
-  --chart-2: oklch(0.76 0 0);
-  --chart-3: oklch(0.57 0 0);
-  --chart-4: oklch(0.4 0 0);
-  --chart-5: oklch(0.31 0 0);
-  --gauge-pink: oklch(0.76 0.15 350);
-  --gauge-cyan: oklch(0.83 0.12 200);
+  /* Same hues stepped for the dark card surface (#141414); all checks pass. */
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --chart-1: var(--series-1);
+  --chart-2: var(--series-2);
+  --chart-3: var(--series-3);
+  --chart-4: var(--series-4);
+  --chart-5: oklch(0.4 0 0);
+  /* Sequential flips its anchor in dark: low sits near the surface. */
+  --seq-0: oklch(0.25 0 0);
+  --seq-1: #0e3d7e;
+  --seq-2: #1757ac;
+  --seq-3: #257de0;
+  --seq-4: #6aabf1;
+  --seq-5: #b6d5f8;
+  --meter-fill: #338ced;
+  --meter-track: #0e3d7e;
+  --viz-grid: #262626;
+  --viz-baseline: #474747;
+  --viz-deemph: oklch(0.5 0 0);
 
   --sidebar: oklch(0.19 0 0);
   --sidebar-foreground: oklch(0.97 0 0);
@@ -146,6 +181,42 @@
   --sidebar-accent-foreground: oklch(0.97 0 0);
   --sidebar-border: oklch(1 0 0 / 8%);
   --sidebar-ring: oklch(0.95 0 0 / 40%);
+}
+
+/* ---- Spacing system ----
+   One set of responsive tokens drives every tile and card, so gutters,
+   padding and radii stay in proportion from phone to desktop.
+     --space-page-x   page side padding
+     --space-grid     gap between tiles (bento gutter)
+     --space-card     padding inside a tile
+     --space-stack    vertical rhythm between blocks inside a tile
+     --radius-card    tile corner radius; nested surfaces use --radius-inner */
+:root {
+  --space-page-x: 1rem;
+  --space-grid: 0.75rem;
+  --space-card: 1.125rem;
+  --space-stack: 0.875rem;
+  --radius-card: 1.375rem;
+  --radius-inner: 0.875rem;
+}
+@media (min-width: 48rem) {
+  :root {
+    --space-page-x: 1.5rem;
+    --space-grid: 1rem;
+    --space-card: 1.375rem;
+    --space-stack: 1rem;
+    --radius-card: 1.625rem;
+  }
+}
+@media (min-width: 80rem) {
+  :root {
+    --space-page-x: 2rem;
+    --space-grid: 1.25rem;
+    --space-card: 1.5rem;
+    --space-stack: 1.125rem;
+    --radius-card: 1.75rem;
+    --radius-inner: 1rem;
+  }
 }
 
 @layer base {

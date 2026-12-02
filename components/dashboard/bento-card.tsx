@@ -2,14 +2,20 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+/**
+ * The bento tile. Padding, inner rhythm and radius all come from the spacing
+ * tokens in globals.css (--space-card, --space-stack, --radius-card).
+ */
 export function BentoCard({
   title,
+  subtitle,
   href,
   action,
   className,
   children,
 }: {
   title?: React.ReactNode;
+  subtitle?: React.ReactNode;
   /** Shows the round ↗ button linking to the detail page. */
   href?: string;
   action?: React.ReactNode;
@@ -19,14 +25,17 @@ export function BentoCard({
   return (
     <section
       className={cn(
-        "flex min-w-0 flex-col gap-4 rounded-3xl bg-card p-5 text-card-foreground ring-1 ring-border md:p-6",
+        "flex h-full min-w-0 flex-col gap-(--space-stack) rounded-(--radius-card) bg-card p-(--space-card) text-card-foreground ring-1 ring-border",
         className,
       )}
     >
       {(title || href || action) && (
-        <header className="flex items-center justify-between gap-3">
-          {title && <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>}
-          <div className="flex items-center gap-2">
+        <header className="flex min-h-9 items-start justify-between gap-3">
+          <div className="min-w-0 pt-1.5">
+            {title && <h2 className="text-sm font-medium text-foreground">{title}</h2>}
+            {subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
             {action}
             {href && <RoundLink href={href} label={typeof title === "string" ? title : "Open"} />}
           </div>
@@ -60,7 +69,7 @@ export function RoundLink({
   );
 }
 
-/** Pill badge showing % change vs a previous period. */
+/** Pill badge showing % change vs a previous period. Green/red = good/bad, with an arrow so it is never colour alone. */
 export function ChangePill({
   value,
   goodWhenUp = true,

@@ -5,8 +5,8 @@ import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BentoCard } from "./bento-card";
 import { kshParts } from "@/lib/format";
-import { cn } from "@/lib/utils";
-import type { TxDirection, TxStatus } from "@/lib/sample-data";
+export type TxDirection = "in" | "out" | "transfer";
+export type TxStatus = "sorted" | "unsorted";
 
 export type TransactionRow = {
   id: string;
@@ -42,6 +42,8 @@ function matches(row: TransactionRow, filter: Filter) {
   }
 }
 
+const DIRECTION_COLOR = { in: "var(--series-1)", out: "var(--series-2)" } as const;
+
 const directionIcon = {
   in: ArrowDownLeft,
   out: ArrowUpRight,
@@ -72,7 +74,7 @@ export function RecentTransactions({ rows }: { rows: TransactionRow[] }) {
         </TabsList>
       </Tabs>
 
-      <ul className="-mx-2 flex flex-col">
+      <ul className="-mx-2 -mb-2 flex flex-col">
         {visible.map((row) => {
           const Icon = directionIcon[row.direction];
           const p = kshParts(row.amount);
@@ -81,15 +83,19 @@ export function RecentTransactions({ rows }: { rows: TransactionRow[] }) {
               key={row.id}
               className="flex items-center gap-3 rounded-2xl px-2 py-3 transition-colors hover:bg-accent/60"
             >
+              {/* In/out wear the same series colours as the cash-flow chart; transfers stay neutral. */}
               <span
-                className={cn(
-                  "grid size-10 shrink-0 place-items-center rounded-full",
-                  row.direction === "in" && "bg-success/15 text-success",
-                  row.direction === "out" && "bg-destructive/15 text-destructive",
-                  row.direction === "transfer" && "bg-primary/15 text-primary",
-                )}
+                className="grid size-10 shrink-0 place-items-center rounded-full bg-secondary"
+                style={
+                  row.direction === "transfer"
+                    ? undefined
+                    : {
+                        background: `color-mix(in oklab, ${DIRECTION_COLOR[row.direction]} 16%, transparent)`,
+                        color: DIRECTION_COLOR[row.direction],
+                      }
+                }
               >
-                <Icon className="size-[18px]" />
+                <Icon className="size-4.5" />
               </span>
 
               <div className="min-w-0 flex-1">
@@ -101,12 +107,7 @@ export function RecentTransactions({ rows }: { rows: TransactionRow[] }) {
               </div>
 
               <div className="flex shrink-0 flex-col items-end gap-1">
-                <span
-                  className={cn(
-                    "text-sm font-semibold tabular",
-                    row.direction === "in" && "text-success",
-                  )}
-                >
+                <span className="text-sm font-semibold tabular">
                   {row.direction === "in" ? "+" : row.direction === "out" ? "−" : ""}
                   {p.whole}
                   <span className="text-[0.75em] opacity-55">{p.decimals}</span>

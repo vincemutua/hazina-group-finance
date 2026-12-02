@@ -1,7 +1,8 @@
 "use client";
 
-import { Area, AreaChart, YAxis } from "recharts";
-import { ChartContainer, type ChartConfig } from "@/components/ui/chart";
+import { Area, AreaChart, XAxis, YAxis } from "recharts";
+import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
+import { VizTooltipBox, type InjectedTooltipProps } from "@/components/viz/viz-tooltip";
 import { Money } from "./money";
 import { RoundLink } from "./bento-card";
 import { formatKsh } from "@/lib/format";
@@ -10,6 +11,9 @@ const config = {
   balance: { label: "Balance", color: "var(--primary-foreground)" },
 } satisfies ChartConfig;
 
+type Point = { label: string; balance: number };
+
+/** The hero figure (one per view) with a 30-day balance trend and crosshair readout. */
 export function BalanceHero({
   total,
   tillBalance,
@@ -21,17 +25,19 @@ export function BalanceHero({
   tillBalance: number;
   generalBalance: number;
   cashBalance: number;
-  series: { day: number; balance: number }[];
+  /** Labels are preformatted on the server. */
+  series: Point[];
 }) {
   const first = series[0]?.balance ?? total;
   const change = total - first;
+  const last = series.length - 1;
 
   return (
-    <section className="relative flex min-w-0 flex-col overflow-hidden rounded-3xl bg-primary p-5 text-primary-foreground md:p-6">
-      <header className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-sm font-medium opacity-70">Group funds</h2>
-          <p className="text-xs opacity-60">Sales Till + General line</p>
+    <section className="relative flex h-full min-w-0 flex-col gap-(--space-stack) overflow-hidden rounded-(--radius-card) bg-primary p-(--space-card) text-primary-foreground">
+      <header className="flex min-h-9 items-start justify-between gap-3">
+        <div className="pt-1.5">
+          <h2 className="text-sm font-medium">Group funds</h2>
+          <p className="mt-0.5 text-xs opacity-65">Sales Till + General line</p>
         </div>
         <RoundLink
           href="/reports"
@@ -40,46 +46,78 @@ export function BalanceHero({
         />
       </header>
 
-      <Money cents={total} className="mt-5 text-4xl md:text-5xl" />
-      <p className="mt-2 text-sm font-medium opacity-75">
-        {change >= 0 ? "+" : "−"}
-        {formatKsh(Math.abs(change), { decimals: false })} in the last 30 days
-      </p>
+      <div>
+        <Money cents={total} className="block text-[clamp(2.75rem,11vw,3.75rem)] leading-none" />
+        <p className="mt-2 text-sm font-medium opacity-75">
+          {change >= 0 ? "+" : "−"}
+          {formatKsh(Math.abs(change), { decimals: false })} in the last 30 days
+        </p>
+      </div>
 
-      <ChartContainer config={config} className="-mx-5 mt-4 aspect-auto h-24 md:-mx-6 md:h-28">
-        <AreaChart data={series} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
-          <defs>
-            <linearGradient id="heroFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--color-balance)" stopOpacity={0.22} />
-              <stop offset="100%" stopColor="var(--color-balance)" stopOpacity={0} />
-            </linearGradient>
-          </defs>
+      <ChartContainer
+        config={config}
+        className="-mx-(--space-card) aspect-auto min-h-28 flex-1 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-primary-foreground/40"
+      >
+        <AreaChart data={series} margin={{ top: 8, right: 14, bottom: 4, left: 0 }}>
+          <XAxis dataKey="label" hide />
           <YAxis hide domain={["dataMin - 100000", "dataMax + 50000"]} />
+          <ChartTooltip cursor={{ strokeWidth: 1 }} content={<HeroTooltip />} />
           <Area
             dataKey="balance"
             type="monotone"
             stroke="var(--color-balance)"
             strokeWidth={2}
-            fill="url(#heroFill)"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            // Area fill is a ~10% wash of the line colour, never a saturated block.
+            fill="var(--color-balance)"
+            fillOpacity={0.1}
             isAnimationActive={false}
+            dot={(p: { cx?: number; cy?: number; index?: number }) =>
+              p.index === last && p.cx != null && p.cy != null ? (
+                <circle
+                  key="end"
+                  cx={p.cx}
+                  cy={p.cy}
+                  r={4}
+                  fill="var(--color-balance)"
+                  stroke="var(--primary)"
+                  strokeWidth={2}
+                />
+              ) : (
+                <g key={p.index} />
+              )
+            }
+            activeDot={{ r: 4, fill: "var(--color-balance)", stroke: "var(--primary)", strokeWidth: 2 }}
           />
         </AreaChart>
       </ChartContainer>
 
-      <dl className="mt-3 grid grid-cols-3 gap-3 border-t border-primary-foreground/15 pt-4 text-xs">
-        <div>
-          <dt className="opacity-60">Till</dt>
-          <dd className="mt-0.5 text-sm font-semibold tabular">{formatKsh(tillBalance, { decimals: false })}</dd>
-        </div>
-        <div>
-          <dt className="opacity-60">General</dt>
-          <dd className="mt-0.5 text-sm font-semibold tabular">{formatKsh(generalBalance, { decimals: false })}</dd>
-        </div>
-        <div>
-          <dt className="opacity-60">Cash (separate)</dt>
-          <dd className="mt-0.5 text-sm font-semibold tabular">{formatKsh(cashBalance, { decimals: false })}</dd>
-        </div>
+      <dl className="grid grid-cols-3 gap-3 border-t border-primary-foreground/15 pt-(--space-stack) text-xs">
+        <Stat label="Till" cents={tillBalance} />
+        <Stat label="General" cents={generalBalance} />
+        <Stat label="Cash (separate)" cents={cashBalance} />
       </dl>
     </section>
+  );
+}
+
+function Stat({ label, cents }: { label: string; cents: number }) {
+  return (
+    <div className="min-w-0">
+      <dt className="truncate opacity-65">{label}</dt>
+      <dd className="mt-0.5 text-sm font-semibold tabular">{formatKsh(cents, { decimals: false })}</dd>
+    </div>
+  );
+}
+
+function HeroTooltip({ active, payload }: InjectedTooltipProps) {
+  if (!active || !payload?.length) return null;
+  const p = payload[0]!.payload as Point;
+  return (
+    <VizTooltipBox
+      title={p.label}
+      rows={[{ key: "balance", label: "Closing balance", value: formatKsh(p.balance, { decimals: false }) }]}
+    />
   );
 }

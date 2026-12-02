@@ -2,17 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isActive, navItems } from "./nav-items";
 import { ThemeToggle } from "./theme-toggle";
 
-export function TopBar({ unsortedCount }: { unsortedCount: number }) {
+/** `bell` is a server-rendered slot (the unsorted count streams in from the database). */
+export function TopBar({ bell }: { bell: React.ReactNode }) {
   const pathname = usePathname();
 
   return (
     <header className="sticky top-0 z-40 bg-background/80 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-[1400px] items-center gap-4 px-4 md:h-20 md:px-6">
+      <div className="mx-auto flex h-16 max-w-360 items-center gap-4 px-(--space-page-x) md:h-20">
         <Link href="/" className="flex items-center gap-2.5" aria-label="Hazina home">
           <span className="grid size-9 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
             H
@@ -46,18 +46,7 @@ export function TopBar({ unsortedCount }: { unsortedCount: number }) {
 
         <div className="ml-auto flex items-center gap-2 lg:ml-0">
           <ThemeToggle />
-          <Link
-            href="/collections"
-            className="relative grid size-10 place-items-center rounded-full bg-card ring-1 ring-border transition-colors hover:bg-accent"
-            aria-label={`${unsortedCount} payments to sort`}
-          >
-            <Bell className="size-[18px]" />
-            {unsortedCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-primary px-1 text-[11px] font-semibold text-primary-foreground tabular">
-                {unsortedCount}
-              </span>
-            )}
-          </Link>
+          {bell}
           <span
             className="grid size-10 place-items-center rounded-full bg-secondary text-sm font-semibold ring-1 ring-border"
             title="Treasurer"

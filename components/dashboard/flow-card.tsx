@@ -1,40 +1,52 @@
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { BentoCard, ChangePill } from "./bento-card";
 import { Money } from "./money";
+import { Sparkline } from "@/components/viz/sparkline";
 import { percentChange } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
-/** Money in / Money out this month, with % change vs last month. */
+/**
+ * Stat tile: label · value · delta vs a named period · 6-month trend.
+ * Money in / out wear the same series colours as the cash-flow chart.
+ * Internal transfers are excluded, so moving Sales -> General never counts as income.
+ */
 export function FlowCard({
   kind,
   current,
   previous,
+  trend,
 }: {
   kind: "in" | "out";
   current: number;
   previous: number;
+  trend: number[];
 }) {
   const isIn = kind === "in";
   const Icon = isIn ? ArrowDownLeft : ArrowUpRight;
+  const color = isIn ? "var(--series-1)" : "var(--series-2)";
+
   return (
-    <BentoCard className="gap-3 p-4 sm:p-5 md:p-6">
+    <BentoCard>
       <div className="flex items-center justify-between gap-2">
         <span
-          className={cn(
-            "grid size-10 place-items-center rounded-full",
-            isIn ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive",
-          )}
+          className="grid size-9 place-items-center rounded-full"
+          style={{ background: `color-mix(in oklab, ${color} 16%, transparent)`, color }}
         >
-          <Icon className="size-5" />
+          <Icon className="size-4.5" />
         </span>
         <ChangePill value={percentChange(current, previous)} goodWhenUp={isIn} />
       </div>
-      <div>
-        <p className="text-xs text-muted-foreground sm:text-sm">
-          {isIn ? "Money in" : "Money out"} · this month
-        </p>
-        <Money cents={current} className="mt-1 block text-xl sm:text-2xl md:text-[1.7rem]" />
+      <div className="mt-auto">
+        <p className="text-xs text-muted-foreground sm:text-sm">{isIn ? "Money in" : "Money out"}</p>
+        <Money cents={current} className="mt-0.5 block text-xl sm:text-2xl xl:text-[1.75rem]" />
+        <p className="mt-0.5 text-[11px] text-muted-foreground">Last 30 days vs the 30 before</p>
       </div>
+      <Sparkline
+        values={trend}
+        accent={color}
+        label={`${isIn ? "Money in" : "Money out"}, last ${trend.length} months`}
+        width={160}
+        height={32}
+      />
     </BentoCard>
   );
 }

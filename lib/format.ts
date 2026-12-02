@@ -19,13 +19,27 @@ export function formatKsh(cents: number, { decimals = true } = {}): string {
   return `${p.sign}Ksh ${p.whole}${decimals ? p.decimals : ""}`;
 }
 
-/** Short axis labels: "Ksh 12k", "Ksh 950". */
-export function formatKshCompact(cents: number): string {
-  const shillings = cents / 100;
-  if (Math.abs(shillings) >= 1000) {
-    return `Ksh ${(shillings / 1000).toFixed(shillings % 1000 === 0 ? 0 : 1)}k`;
+/**
+ * Axis ticks in shillings: in full under 10,000 ("0", "2,500"), compact at or above it
+ * ("10K", "12.5K"). The unit (Ksh) goes in the chart subtitle, not on every tick.
+ */
+export function formatAxisKsh(cents: number): string {
+  const shillings = Math.round(cents / 100);
+  if (Math.abs(shillings) >= 10_000) {
+    const k = shillings / 1000;
+    return `${Number.isInteger(k) ? k : k.toFixed(1)}K`;
   }
-  return `Ksh ${Math.round(shillings)}`;
+  return wholeFormatter.format(shillings);
+}
+
+/** "Ksh 2.1K" / "Ksh 950": short values for tight direct labels. */
+export function formatKshShort(cents: number): string {
+  const shillings = Math.round(cents / 100);
+  if (Math.abs(shillings) >= 1000) {
+    const k = shillings / 1000;
+    return `Ksh ${k >= 100 ? Math.round(k) : k.toFixed(1)}K`;
+  }
+  return `Ksh ${shillings}`;
 }
 
 /** Percentage change, one decimal place. Returns null when there is no baseline. */
@@ -54,8 +68,8 @@ const longDateFormatter = new Intl.DateTimeFormat("en-GB", {
 });
 
 /** "28 Nov, 09:14" in East Africa Time. Call on the server and pass strings to client components. */
-export function formatDateTimeEAT(iso: string): string {
-  return dateTimeFormatter.format(new Date(iso));
+export function formatDateTimeEAT(at: string | Date): string {
+  return dateTimeFormatter.format(new Date(at));
 }
 
 /** "Saturday 28 November 2026" in East Africa Time. */
@@ -70,4 +84,22 @@ export function initials(name: string): string {
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join("");
+}
+
+const utcDayFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+});
+const utcShortFormatter = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  day: "numeric",
+  month: "short",
+});
+
+/** Calendar-date labels for YYYY-MM-DD strings: "Sun 22 Nov" / "22 Nov". */
+export function formatCalendarDay(isoDate: string, { weekday = true } = {}): string {
+  const d = new Date(isoDate + "T00:00:00Z");
+  return (weekday ? utcDayFormatter : utcShortFormatter).format(d).replace(",", "");
 }

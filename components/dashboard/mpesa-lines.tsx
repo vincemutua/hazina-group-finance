@@ -7,7 +7,7 @@ type Line = { id: string; name: string; detail: string; balance: number };
 /** The two M-PESA lines as cards ("VISA card" equivalent). */
 export function MpesaLines({ lines }: { lines: Line[] }) {
   return (
-    <section aria-label="M-PESA lines" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+    <section aria-label="M-PESA lines" className="grid gap-(--space-grid) sm:grid-cols-2">
       {lines.map((line) => {
         const isTill = line.id === "till";
         const Icon = isTill ? Store : Smartphone;
@@ -15,7 +15,7 @@ export function MpesaLines({ lines }: { lines: Line[] }) {
           <article
             key={line.id}
             className={cn(
-              "relative flex min-h-36 flex-col justify-between overflow-hidden rounded-3xl p-5 ring-1 ring-border",
+              "relative flex min-h-36 flex-col justify-between gap-(--space-stack) overflow-hidden rounded-(--radius-card) p-(--space-card) ring-1 ring-border",
               isTill
                 ? "bg-[radial-gradient(120%_120%_at_100%_0%,var(--accent),var(--card)_60%)]"
                 : "bg-[radial-gradient(120%_120%_at_0%_100%,var(--accent),var(--card)_60%)]",
