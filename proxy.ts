@@ -6,11 +6,16 @@
 
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isAllowedEmail } from "@/lib/auth/allowlist";
+import { authDisabled, isAllowedEmail } from "@/lib/auth/allowlist";
 
 const PUBLIC_PATHS = ["/login"];
 
 export async function proxy(request: NextRequest) {
+  // Sign-in switched off (AUTH_DISABLED=true): let every page through, skip /login.
+  if (authDisabled()) {
+    return request.nextUrl.pathname === "/login" ? NextResponse.redirect(new URL("/", request.url)) : NextResponse.next();
+  }
+
   let response = NextResponse.next({ request });
   const cacheHeaders: Record<string, string> = {};
 

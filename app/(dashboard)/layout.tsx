@@ -5,6 +5,7 @@ import { BellLink } from "@/components/dashboard/bell-link";
 import { AccountMenu, AccountMenuSkeleton } from "@/components/dashboard/account-menu";
 import { getUnsortedCount } from "@/lib/data/dashboard";
 import { requireUser } from "@/lib/auth/session";
+import { authDisabled } from "@/lib/auth/allowlist";
 
 export default function DashboardLayout({ children }: LayoutProps<"/">) {
   return (
@@ -35,5 +36,12 @@ async function UnsortedBell() {
 
 async function Account() {
   const user = await requireUser();
+  if (authDisabled()) {
+    return (
+      <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground ring-1 ring-border">
+        Sign-in off
+      </span>
+    );
+  }
   return <AccountMenu email={user.email} />;
 }
