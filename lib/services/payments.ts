@@ -214,6 +214,10 @@ export async function unallocatePayment(db: Db, transactionId: number) {
     const t = await txs.transactionById(tx, transactionId, { lock: true });
     if (!t || t.direction !== "in" || t.status !== "sorted") throw new ServiceError("This payment isn't sorted.");
     if (t.type !== "payment_in") throw new ServiceError("Only member payments go back to To sort.");
+    // A closed activity's result is fixed in the kitty; taking money out of it would break that.
+    const activityIds = [...new Set((await txs.allocationsOf(tx, transactionId)).flatMap((a) => (a.activityId ? [a.activityId] : [])))];
+    const closed = (await acts.activitiesByIds(tx, activityIds)).find((a) => a.status === "closed");
+    if (closed) throw new ServiceError(`Part of this payment is for ${closed.name}, which is closed. Reopen it first.`);
     const gone = await txs.deleteAllocations(tx, transactionId);
     const memberIds = [...new Set(gone.flatMap((g) => (g.memberId ? [g.memberId] : [])))];
     if (t.payerId && memberIds.length) await people.weakenLinks(tx, t.payerId, memberIds);

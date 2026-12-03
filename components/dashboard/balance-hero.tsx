@@ -43,8 +43,8 @@ export function BalanceHero({
           <p className="mt-0.5 text-xs opacity-65">M-PESA wallet + cash on hand</p>
         </div>
         <RoundLink
-          href="/reports"
-          label="Group wallet"
+          href="/kitty"
+          label="the kitty breakdown"
           className="bg-primary-foreground/10 ring-primary-foreground/15 hover:bg-primary-foreground hover:text-primary"
         />
       </header>

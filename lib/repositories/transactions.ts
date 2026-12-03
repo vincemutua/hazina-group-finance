@@ -94,6 +94,11 @@ export async function kittyAllocations(db: Db) {
       occurredAt: transactions.occurredAt,
       direction: transactions.direction,
       counterparty: transactions.counterpartyName,
+      note: transactions.note,
+      type: transactions.type,
+      /** For an M-PESA charge: who the money it was charged on went to. */
+      paidTo: sql<string | null>`(SELECT p.counterparty_name FROM transactions p WHERE p.id = ${transactions.parentTransactionId})`,
+      categorySlug: categories.slug,
       category: categories.name,
       amount: allocations.amount,
     })
@@ -107,9 +112,24 @@ export async function kittyAllocations(db: Db) {
 
 /** Money in still waiting in To sort. */
 export async function unsortedInTotal(db: Db) {
+  return unsortedTotal(db, "in");
+}
+
+/** Money out not sorted yet (only possible once statements are imported). */
+export async function unsortedOutTotal(db: Db) {
+  return unsortedTotal(db, "out");
+}
+
+async function unsortedTotal(db: Db, direction: "in" | "out") {
   const [row] = await db
     .select({ amount: sql<string>`COALESCE(SUM(${transactions.amount}), 0)` })
     .from(transactions)
-    .where(and(eq(transactions.status, "unsorted"), eq(transactions.direction, "in")));
+    .where(and(eq(transactions.status, "unsorted"), eq(transactions.direction, direction)));
   return n(row?.amount);
+}
+
+/** What the accounts held on the day Hazina started keeping the books. */
+export async function openingBalances(db: Db) {
+  const rows = await db.select({ amount: accounts.openingBalance, on: accounts.openingDate, createdAt: accounts.createdAt }).from(accounts);
+  return rows.map((r) => ({ amount: n(r.amount), on: r.on, createdAt: r.createdAt }));
 }

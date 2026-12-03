@@ -203,6 +203,8 @@ for (const a of scenario.activities) {
 const k = await getKitty(db);
 console.log(`  Group wallet ${fmt(k.wallet)} + cash ${fmt(k.cashOnHand)} = ${fmt(k.total)}`);
 console.log(`    = kitty ${fmt(k.kitty)} + held for activities ${fmt(k.held)} + not yet sorted ${fmt(k.notSorted)}`);
-console.log(`  Kitty history: ${(await kittyHistory(db)).length} entries.`);
+const history = await kittyHistory(db);
+console.log(`  Kitty history: ${history.entries.length} entries, ending at ${fmt(history.entries[0]?.balance ?? 0)}.`);
+if (history.difference !== 0) throw new Error(`The kitty history doesn't add up to the kitty: ${fmt(history.difference)} unexplained.`);
 
 await closeDb();
