@@ -1,6 +1,6 @@
 # Hazina
 
-Hazina (Swahili for "treasury") manages the money of a church youth group. The treasurer records what comes in and what goes out, links each payment to the members and activity it's for, and gets reports ready for the monthly leaders' meeting.
+Hazina (Swahili for "treasury") manages a group's shared money: a club, a chama, a team, a welfare or savings group, or any group whose members pay in for activities and contributions. The treasurer records what comes in and what goes out, links each payment to the members and activity it's for, and gets reports ready for the group's meetings.
 
 The full spec is in [docs/requirements.md](docs/requirements.md), and it's the source of truth for scope and rules.
 
@@ -21,8 +21,8 @@ The prototype runs on manual entry and a demo dataset (spec §10). It's deployed
 What the app does today:
 
 - **Home:** the group wallet with its kitty, held and not-sorted split, money in and out, the current activity, registration, recent transactions and the To sort queue.
-- **Transactions:** the To sort inbox, where Hazina suggests and the treasurer confirms who paid and what for. Also add an entry (M-PESA, cash or church transfer, money in or out) and record a cash deposit.
-- **Members:** members and the payers linked to them (themselves, a guardian or a sibling).
+- **Transactions:** the To sort inbox, where Hazina suggests and the treasurer confirms who paid and what for. Also add an entry (M-PESA, cash or bank transfer, money in or out) and record a cash deposit.
+- **Members:** members and the payers linked to them: the member themselves, or someone paying on their behalf, such as a relative.
 - **Activities:** fee suggested from the budget, fee locked once collection starts, expected participants, each member's standing (paid, late, partial or not paid), and close or reopen.
 - **Kitty:** how the kitty is worked out, this year's totals, and a history with a running balance that always ends at the kitty figure.
 - **Reports:** monthly (summary, then every transaction), per activity, and handover, each checking its own arithmetic.
@@ -102,5 +102,5 @@ The rules the code relies on:
 ## Next steps
 
 1. **Phase 6, statement import:** upload a password-protected M-PESA statement PDF, parse and classify its rows (spec §5), and match them against the payments already recorded.
-2. **Settle the open items in spec §12:** the wording for church bank transfers, vendor Pochi payments and cash deposits.
+2. **Settle the open items in spec §12:** the wording for bank transfers, vendor Pochi payments and cash deposits.
 3. **Before real records go in:** add a way to clear the demo data and start real books (not built yet), then remove `HAZINA_DEMO`.
