@@ -10,9 +10,18 @@ import type { Db } from "@/db/client";
 import * as acts from "@/lib/repositories/activities";
 import { accountBalances, kittyAllocations, openingBalances, unsortedInTotal, unsortedOutTotal } from "@/lib/repositories/transactions";
 
-export async function getKitty(db: Db) {
-  const [balances, open, notSorted] = await Promise.all([accountBalances(db), acts.openActivities(db), unsortedInTotal(db)]);
-  const totals = await acts.activityTotals(db, open.map((a) => a.id));
+/**
+ * The kitty now, or as it stood at a moment (`at`) going by today's records: what was in the
+ * accounts then, minus what was held for the activities open then, minus payments received
+ * by then that are still not sorted.
+ */
+export async function getKitty(db: Db, at?: Date) {
+  const [balances, open, notSorted] = await Promise.all([
+    accountBalances(db, at),
+    at ? acts.activitiesOpenAt(db, at) : acts.openActivities(db),
+    unsortedInTotal(db, at),
+  ]);
+  const totals = await acts.activityTotals(db, open.map((a) => a.id), at);
   const wallet = balances.find((b) => b.slug === "wallet")?.balance ?? 0;
   const cashOnHand = balances.find((b) => b.slug === "cash")?.balance ?? 0;
   const heldFor = open.map((a) => {

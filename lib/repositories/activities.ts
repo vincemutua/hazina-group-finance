@@ -1,7 +1,7 @@
 // Activities, their budget lines and participants, and the sums the services need.
 // Drizzle queries only: no business rules here.
 
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { activities, activityParticipants, activityServices, allocations, members, transactions } from "@/db/schema";
 
@@ -75,8 +75,8 @@ export async function allocationCount(db: Db, activityId: number) {
 
 const live = ne(transactions.status, "not_group");
 
-/** Money in and money out recorded against each activity (sorted, group transactions only). */
-export async function activityTotals(db: Db, activityIds?: number[]) {
+/** Money in and money out recorded against each activity (sorted, group transactions only). `before`: only money that moved before then. */
+export async function activityTotals(db: Db, activityIds?: number[], before?: Date) {
   const rows = await db
     .select({
       activityId: allocations.activityId,
@@ -89,6 +89,7 @@ export async function activityTotals(db: Db, activityIds?: number[]) {
       and(
         live,
         activityIds ? inArray(allocations.activityId, activityIds.length ? activityIds : [-1]) : sql`${allocations.activityId} IS NOT NULL`,
+        before ? lt(transactions.occurredAt, before) : undefined,
       ),
     )
     .groupBy(allocations.activityId);
@@ -120,6 +121,15 @@ export async function spentByService(db: Db, activityId: number) {
     .where(and(live, eq(allocations.activityId, activityId), eq(transactions.direction, "out")))
     .groupBy(allocations.activityServiceId);
   return new Map(rows.map((r) => [r.serviceId, n(r.spent)]));
+}
+
+/** Activities that were open at a moment: open now, or closed after it. */
+export async function activitiesOpenAt(db: Db, at: Date) {
+  return db
+    .select()
+    .from(activities)
+    .where(or(eq(activities.status, "open"), isNull(activities.closedAt), gt(activities.closedAt, at)))
+    .orderBy(asc(activities.activityDate), asc(activities.id));
 }
 
 export async function closedActivities(db: Db) {

@@ -119,3 +119,10 @@ export function formatWhenEAT(at: string | Date, today: string): string {
   const label = day === today ? "Today" : day === yesterday ? "Yesterday" : eatDayLabel.format(d).replace(",", "");
   return `${label}, ${eatTime.format(d)}`;
 }
+
+const monthNameFormatter = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+
+/** "2026-11" -> "November 2026" */
+export function formatMonth(month: string): string {
+  return monthNameFormatter.format(new Date(`${month}-01T00:00:00Z`));
+}

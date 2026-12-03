@@ -1,7 +1,7 @@
 // Transactions, allocations, cash deposits and account balances.
 // Drizzle queries only: no business rules here.
 
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, lt, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
 import { accounts, allocations, cashDeposits, categories, transactions } from "@/db/schema";
 
@@ -67,8 +67,8 @@ export async function alreadyDeposited(db: Db, cashTransactionIds: number[]) {
   return db.select().from(cashDeposits).where(inArray(cashDeposits.cashTransactionId, cashTransactionIds));
 }
 
-/** Balance per account: opening balance + money in − money out (group money only). */
-export async function accountBalances(db: Db) {
+/** Balance per account: opening balance + money in − money out (group money only). `before`: the balance at that moment. */
+export async function accountBalances(db: Db, before?: Date) {
   const rows = await db
     .select({
       slug: accounts.slug,
@@ -77,7 +77,10 @@ export async function accountBalances(db: Db) {
       balance: sql<string>`${accounts.openingBalance} + COALESCE(SUM(CASE WHEN ${transactions.direction} = 'in' THEN ${transactions.amount} ELSE -${transactions.amount} END), 0)`,
     })
     .from(accounts)
-    .leftJoin(transactions, and(eq(transactions.accountId, accounts.id), ne(transactions.status, "not_group")))
+    .leftJoin(
+      transactions,
+      and(eq(transactions.accountId, accounts.id), ne(transactions.status, "not_group"), before ? lt(transactions.occurredAt, before) : undefined),
+    )
     .groupBy(accounts.id)
     .orderBy(accounts.id);
   return rows.map((r) => ({ slug: r.slug, name: r.name, detail: r.detail, balance: n(r.balance) }));
@@ -110,21 +113,21 @@ export async function kittyAllocations(db: Db) {
   return rows.map((r) => ({ ...r, amount: n(r.amount) }));
 }
 
-/** Money in still waiting in To sort. */
-export async function unsortedInTotal(db: Db) {
-  return unsortedTotal(db, "in");
+/** Money in still waiting in To sort (`before`: received before then). */
+export async function unsortedInTotal(db: Db, before?: Date) {
+  return unsortedTotal(db, "in", before);
 }
 
 /** Money out not sorted yet (only possible once statements are imported). */
-export async function unsortedOutTotal(db: Db) {
-  return unsortedTotal(db, "out");
+export async function unsortedOutTotal(db: Db, before?: Date) {
+  return unsortedTotal(db, "out", before);
 }
 
-async function unsortedTotal(db: Db, direction: "in" | "out") {
+async function unsortedTotal(db: Db, direction: "in" | "out", before?: Date) {
   const [row] = await db
     .select({ amount: sql<string>`COALESCE(SUM(${transactions.amount}), 0)` })
     .from(transactions)
-    .where(and(eq(transactions.status, "unsorted"), eq(transactions.direction, direction)));
+    .where(and(eq(transactions.status, "unsorted"), eq(transactions.direction, direction), before ? lt(transactions.occurredAt, before) : undefined));
   return n(row?.amount);
 }
 
