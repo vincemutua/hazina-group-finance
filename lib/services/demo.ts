@@ -25,3 +25,16 @@ export async function markDemo(db: Db, at = new Date()) {
 export async function isDemo(db: Db) {
   return (await getMeta(db, DEMO_KEY)) != null;
 }
+
+/**
+ * Reset demo is offered only where demo tools are allowed AND the books are demo data, so it
+ * can never wipe a group's real records.
+ */
+export async function canResetDemo(db: Db) {
+  return demoToolsAllowed() && (await isDemo(db));
+}
+
+export async function requireResettableDemo(db: Db) {
+  if (!demoToolsAllowed()) throw new ServiceError("Reset demo is switched off here. It works in development, or where HAZINA_DEMO=true marks a demo site.");
+  if (!(await isDemo(db))) throw new ServiceError("These books aren't demo data, so they can't be reset.");
+}

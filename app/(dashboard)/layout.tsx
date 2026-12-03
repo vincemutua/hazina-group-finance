@@ -6,7 +6,8 @@ import {
   AccountMenu,
   AccountMenuSkeleton,
 } from "@/components/dashboard/account-menu";
-import { getIsDemo, getUnsortedCount } from "@/lib/data/dashboard";
+import { getDemoState, getUnsortedCount } from "@/lib/data/dashboard";
+import { DemoBadge } from "@/components/dashboard/demo-badge";
 import { requireUser } from "@/lib/auth/session";
 import { authDisabled } from "@/lib/auth/allowlist";
 
@@ -38,15 +39,8 @@ async function UnsortedBell() {
 }
 
 async function Account() {
-  const [user, demo] = await Promise.all([requireUser(), getIsDemo()]);
-  const badge = demo ? (
-    <span
-      title="Invented names and numbers, loaded by npm run seed"
-      className="hidden rounded-full bg-primary/15 px-3 py-1 text-xs font-medium text-primary sm:inline"
-    >
-      Demo data
-    </span>
-  ) : null;
+  const [user, demo] = await Promise.all([requireUser(), getDemoState()]);
+  const badge = demo.demo ? <DemoBadge canReset={demo.canReset} /> : null;
   if (authDisabled()) {
     return (
       <>

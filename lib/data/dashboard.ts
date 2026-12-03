@@ -4,7 +4,7 @@ import { EAT, num, readDb, rows } from "./sql";
 import { addDays, eatDate, eatMidnight, monthLabels, monthStart } from "./time";
 import { formatCalendarDay, formatDateTimeEAT } from "@/lib/format";
 import { getKitty } from "@/lib/services/kitty";
-import { isDemo } from "@/lib/services/demo";
+import { canResetDemo, isDemo } from "@/lib/services/demo";
 
 // Read model for the Home dashboard (requirements §9). Every figure is calculated from
 // transactions and allocations; the kitty split comes from the kitty service.
@@ -232,7 +232,9 @@ export async function getUnsortedCount() {
   return num(r?.n);
 }
 
-/** For the "Demo data" badge. */
-export async function getIsDemo() {
-  return isDemo(await readDb());
+/** For the "Demo data" badge, and whether it offers Reset demo. */
+export async function getDemoState() {
+  const db = await readDb();
+  const [demo, canReset] = await Promise.all([isDemo(db), canResetDemo(db)]);
+  return { demo, canReset };
 }
