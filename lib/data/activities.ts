@@ -12,7 +12,10 @@ export async function getActivitiesList() {
   const db = await readDb(); // signed-in check + request time
   const now = new Date();
   const list = await repo.allActivities(db);
-  const statuses = await Promise.all(list.map((a) => activityStatus(db, a.id, now)));
+  // One activity at a time: each status runs 5 queries in parallel, and running every activity
+  // at once could exceed the connection limit (see db/client.ts).
+  const statuses = [];
+  for (const a of list) statuses.push(await activityStatus(db, a.id, now));
   const items = statuses
     .filter((s) => s != null)
     .map((s) => ({

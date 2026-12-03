@@ -25,10 +25,21 @@ async function open(): Promise<Handle> {
   if (process.env.DATABASE_URL) {
     const { drizzle } = await import("drizzle-orm/postgres-js");
     const postgres = (await import("postgres")).default;
-    // Use Supabase's *session* pooler (port 5432). The transaction pooler (6543) hangs when
-    // postgres-js pipelines queries on one connection, which the dashboard's parallel reads do.
-    // max: 5 keeps each server instance well inside the free plan's pooler connection limit.
-    const client = postgres(process.env.DATABASE_URL, { prepare: false, max: 5 });
+    // Two Supabase poolers, two settings:
+    //  - Transaction pooler (port 6543): use it on Vercel. Server connections are shared, so
+    //    paused serverless instances can't use up the pool (the session pooler allows only 15
+    //    clients, and idle Vercel instances held them all: EMAXCONNSESSION). It hangs if
+    //    postgres-js pipelines several queries on one connection, which happens only when every
+    //    connection is busy, so allow enough connections for a page's parallel reads.
+    //  - Session pooler (port 5432): fine for local dev and the migrate/seed scripts. Keep it small.
+    // DATABASE_POOL_MAX overrides either.
+    const transactionPooler = new URL(process.env.DATABASE_URL).port === "6543";
+    const client = postgres(process.env.DATABASE_URL, {
+      prepare: false, // required by the transaction pooler; harmless on the session pooler
+      max: Number(process.env.DATABASE_POOL_MAX) || (transactionPooler ? 30 : 5),
+      idle_timeout: 20, // seconds: hand idle connections back to the pooler
+      connect_timeout: 15,
+    });
     return { db: drizzle(client, { schema }) as unknown as Db, close: () => client.end() };
   }
   // PGlite writes to disk, which a Vercel function can't do: fail with a clear message instead.
