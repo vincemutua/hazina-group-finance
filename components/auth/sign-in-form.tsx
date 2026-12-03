@@ -20,6 +20,10 @@ export function SignInForm() {
           type="email"
           autoComplete="username"
           inputMode="email"
+          // Phone keyboards: no capital first letter, no autocorrect on the address.
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           required
           defaultValue={state.email}
           aria-invalid={state.error ? true : undefined}
@@ -34,6 +38,8 @@ export function SignInForm() {
           name="password"
           type="password"
           autoComplete="current-password"
+          autoCapitalize="none"
+          autoCorrect="off"
           required
           aria-invalid={state.error ? true : undefined}
           aria-describedby={state.error ? "sign-in-error" : undefined}

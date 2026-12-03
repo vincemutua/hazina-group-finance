@@ -28,7 +28,8 @@ function messageFor(code: string | undefined): string {
 }
 
 export async function signIn(_prev: SignInState, formData: FormData): Promise<SignInState> {
-  const email = String(formData.get("email") ?? "").trim();
+  // Email addresses are case-insensitive; a phone keyboard may capitalise the first letter.
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const parsed = credentials.safeParse({ email, password: formData.get("password") });
   if (!parsed.success) return { error: "Enter your email address and password.", email };
 
