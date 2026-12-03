@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { isAllowedEmail } from "./allowlist";
+import { allowedEmails, isAllowedEmail, maskEmail } from "./allowlist";
 
 export type SignInState = { error?: string; email?: string };
 
@@ -39,6 +39,12 @@ export async function signIn(_prev: SignInState, formData: FormData): Promise<Si
   // A real Supabase account that isn't on the allow-list gets no session here.
   if (!isAllowedEmail(data.user.email)) {
     await supabase.auth.signOut();
+    // For whoever reads the server logs (e.g. Vercel → Logs): why it was refused.
+    const listed = allowedEmails().length;
+    console.warn(
+      `Sign-in refused for ${maskEmail(data.user.email ?? "")}: not in AUTH_ALLOWED_EMAILS ` +
+        (listed ? `(${listed} address${listed === 1 ? "" : "es"} listed).` : "(the variable is empty or not set for this deployment)."),
+    );
     return { error: "This account doesn't have access to Hazina.", email };
   }
 

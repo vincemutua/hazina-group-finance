@@ -3,12 +3,9 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { io } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { authDisabled, isAllowedEmail } from "./allowlist";
+import { isAllowedEmail } from "./allowlist";
 
 export type SessionUser = { id: string; email: string };
-
-/** Stands in for the treasurer while sign-in is switched off (AUTH_DISABLED=true). */
-const NO_SIGN_IN: SessionUser = { id: "auth-disabled", email: "Sign-in is off" };
 
 /**
  * The signed-in treasurer for this request, or null.
@@ -21,7 +18,6 @@ const NO_SIGN_IN: SessionUser = { id: "auth-disabled", email: "Sign-in is off" }
  * can read cookies, so without this the clock read would happen during a prerender.
  */
 export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
-  if (authDisabled()) return NO_SIGN_IN;
   await io();
   const supabase = await createClient();
   const { data, error } = await supabase.auth.getClaims();
