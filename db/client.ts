@@ -31,6 +31,8 @@ async function open(): Promise<Handle> {
     const client = postgres(process.env.DATABASE_URL, { prepare: false, max: 5 });
     return { db: drizzle(client, { schema }) as unknown as Db, close: () => client.end() };
   }
+  // PGlite writes to disk, which a Vercel function can't do: fail with a clear message instead.
+  if (process.env.VERCEL) throw new Error("DATABASE_URL is not set. Add it in Vercel → Settings → Environment Variables, then redeploy.");
   const { PGlite } = await import("@electric-sql/pglite");
   const { drizzle } = await import("drizzle-orm/pglite");
   const { mkdirSync } = await import("node:fs");
