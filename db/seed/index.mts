@@ -23,7 +23,7 @@ if (process.env.DATABASE_URL && process.env.SEED_ALLOW_REMOTE !== "1") {
 const { closeDb, getDb } = await import("../client");
 const scenario = await import("./data/scenario");
 const { createMember, registerPayer, linkPayer } = await import("../../lib/services/people");
-const { createActivity, addExpectedParticipants, closeActivity, activityStatus } = await import("../../lib/services/activities");
+const { createActivity, addExpectedParticipants, expectRegisteredMembers, closeActivity, activityStatus } = await import("../../lib/services/activities");
 const { recordPayment } = await import("../../lib/services/payments");
 const { recordExpense, recordCashDeposit } = await import("../../lib/services/expenses");
 const { getKitty, kittyHistory } = await import("../../lib/services/kitty");
@@ -176,16 +176,10 @@ for (const e of scenario.events) {
     case "close":
       await closeActivity(db, actOf(e.activity), eat(e.at));
       break;
-    case "expect": {
-      let ids: number[];
-      if (e.members === "registered") {
-        const reg = scenario.activities.find((a) => a.kind === "registration")!;
-        const status = await activityStatus(db, actOf(reg.key));
-        ids = status!.participants.filter((p) => p.paid > 0).map((p) => p.memberId);
-      } else ids = e.members.map(idOf);
-      await addExpectedParticipants(db, actOf(e.activity), ids);
+    case "expect":
+      if (e.members === "registered") await expectRegisteredMembers(db, actOf(e.activity));
+      else await addExpectedParticipants(db, actOf(e.activity), e.members.map(idOf));
       break;
-    }
   }
 }
 

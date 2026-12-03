@@ -1,13 +1,25 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { isActive, navItems } from "./nav-items";
 
 export function BottomTabBar() {
-  const pathname = usePathname();
+  return (
+    <Suspense fallback={<Tabs pathname={null} />}>
+      <LiveTabs />
+    </Suspense>
+  );
+}
 
+/** See LiveMainNav in top-bar.tsx: the pathname is read inside its own Suspense boundary. */
+function LiveTabs() {
+  return <Tabs pathname={usePathname()} />;
+}
+
+function Tabs({ pathname }: { pathname: string | null }) {
   return (
     <nav
       aria-label="Main"

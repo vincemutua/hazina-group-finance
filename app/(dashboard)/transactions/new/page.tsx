@@ -17,7 +17,8 @@ export default function NewEntryPage() {
         </Link>
         <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">Add entry</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          A payment (M-PESA, cash or church support) or an expense. Paste the SMS to fill it in.
+          A payment (M-PESA, cash or church support) or an expense. Paste the SMS to fill it in.{" "}
+          <Link href="/transactions/deposit" className="font-medium text-foreground underline underline-offset-4">Deposited cash?</Link>
         </p>
       </div>
       <Suspense fallback={<div className="h-[36rem] animate-pulse rounded-(--radius-card) bg-card ring-1 ring-border" aria-busy aria-label="Loading form" />}>

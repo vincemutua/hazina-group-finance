@@ -52,6 +52,22 @@ export async function createMember(
   });
 }
 
+/**
+ * Record a parent, guardian or relative and the members they pay for, in one go: nothing is
+ * saved unless both the payer and the links are valid.
+ */
+export async function addPayerFor(
+  db: Db,
+  input: { name: string; phone?: string | null; relationship: Exclude<Relationship, "self">; memberIds: number[] },
+) {
+  if (!input.memberIds.length) throw new ServiceError("Pick at least one member.", "memberIds");
+  return db.transaction(async (tx) => {
+    const payer = await registerPayer(tx as Db, input);
+    await linkPayer(tx as Db, payer.id, input.memberIds, input.relationship);
+    return payer;
+  });
+}
+
 /** Link a payer (e.g. a parent) to the members they pay for. */
 export async function linkPayer(db: Db, payerId: number, memberIds: number[], relationship: Exclude<Relationship, "self">) {
   if (!memberIds.length) throw new ServiceError("Pick at least one member.", "memberIds");

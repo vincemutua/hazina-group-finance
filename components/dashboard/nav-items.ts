@@ -10,6 +10,8 @@ export const navItems: NavItem[] = [
   { href: "/reports", label: "Reports", icon: FileText },
 ];
 
-export function isActive(pathname: string, href: string) {
+/** `pathname` is null while it isn't known yet (the Suspense fallback): nothing is highlighted. */
+export function isActive(pathname: string | null, href: string) {
+  if (pathname == null) return false;
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
 }

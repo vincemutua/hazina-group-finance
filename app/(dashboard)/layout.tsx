@@ -2,8 +2,11 @@ import { Suspense } from "react";
 import { TopBar } from "@/components/dashboard/top-bar";
 import { BottomTabBar } from "@/components/dashboard/bottom-tab-bar";
 import { BellLink } from "@/components/dashboard/bell-link";
-import { AccountMenu, AccountMenuSkeleton } from "@/components/dashboard/account-menu";
-import { getUnsortedCount } from "@/lib/data/dashboard";
+import {
+  AccountMenu,
+  AccountMenuSkeleton,
+} from "@/components/dashboard/account-menu";
+import { getIsDemo, getUnsortedCount } from "@/lib/data/dashboard";
 import { requireUser } from "@/lib/auth/session";
 import { authDisabled } from "@/lib/auth/allowlist";
 
@@ -35,13 +38,29 @@ async function UnsortedBell() {
 }
 
 async function Account() {
-  const user = await requireUser();
+  const [user, demo] = await Promise.all([requireUser(), getIsDemo()]);
+  const badge = demo ? (
+    <span
+      title="Invented names and numbers, loaded by npm run seed"
+      className="hidden rounded-full bg-primary/15 px-3 py-1 text-xs font-medium text-primary sm:inline"
+    >
+      Demo data
+    </span>
+  ) : null;
   if (authDisabled()) {
     return (
-      <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground ring-1 ring-border">
-        Sign-in off
-      </span>
+      <>
+        {badge}
+        <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground ring-1 ring-border">
+          Sign-in off
+        </span>
+      </>
     );
   }
-  return <AccountMenu email={user.email} />;
+  return (
+    <>
+      {badge}
+      <AccountMenu email={user.email} />
+    </>
+  );
 }

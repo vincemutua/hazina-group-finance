@@ -6,7 +6,7 @@
 import { refresh } from "next/cache";
 import { getDb } from "@/db";
 import { requireUser } from "@/lib/auth/session";
-import { recordExpense, type Channel, type KittyExpense } from "@/lib/services/expenses";
+import { recordCashDeposit, recordExpense, type Channel, type KittyExpense } from "@/lib/services/expenses";
 import { recordPayment, type PaymentSource } from "@/lib/services/payments";
 import { attempt, type Result } from "@/lib/services/result";
 
@@ -82,6 +82,32 @@ export async function addExpense(input: ExpenseEntry): Promise<Result<{ transact
       ? await recordExpense(db, { ...base, activityId: input.activityId, serviceId: input.serviceId })
       : await recordExpense(db, { ...base, kittyCategory: input.kittyCategory as KittyExpense });
     return { transactionId: r.transactionId };
+  });
+  if (result.ok) refresh();
+  return result;
+}
+
+export type DepositEntry = {
+  occurredAt: string;
+  receipt: string | null;
+  amount: number; // cents
+  cashTransactionIds: number[];
+  note: string | null;
+};
+
+/** Cash taken to the group line: a transfer from cash on hand to the wallet, never income. */
+export async function addCashDeposit(input: DepositEntry): Promise<Result<{ depositTransactionId: number; difference: number }>> {
+  await requireUser();
+  const db = await getDb();
+  const result = await attempt("addCashDeposit", async () => {
+    const r = await recordCashDeposit(db, {
+      occurredAt: fromEat(input.occurredAt),
+      receipt: input.receipt,
+      amount: input.amount,
+      cashTransactionIds: input.cashTransactionIds,
+      note: input.note,
+    });
+    return { depositTransactionId: r.depositTransactionId, difference: r.difference };
   });
   if (result.ok) refresh();
   return result;

@@ -1,5 +1,6 @@
 import "server-only";
-import { readDb } from "./sql";
+import { sql } from "drizzle-orm";
+import { num, readDb, rows } from "./sql";
 import * as acts from "@/lib/repositories/activities";
 import { listCategories } from "@/lib/repositories/reference";
 import { KITTY_EXPENSE } from "@/lib/services/expenses";
@@ -22,3 +23,24 @@ export async function getEntryOptions() {
 }
 
 export type EntryOptions = Awaited<ReturnType<typeof getEntryOptions>>;
+
+/** Cash received that hasn't been deposited to the group wallet yet (requirements §4.4). */
+export async function getUndepositedCash() {
+  await readDb();
+  const list = await rows<{ id: number; occurred_at: string; amount: string; counterparty_name: string | null; note: string | null; status: string }>(sql`
+    SELECT t.id, t.occurred_at, t.amount, t.counterparty_name, t.note, t.status
+    FROM transactions t JOIN accounts a ON a.id = t.account_id
+    WHERE a.slug = 'cash' AND t.type = 'payment_in' AND t.direction = 'in' AND t.status <> 'not_group'
+      AND NOT EXISTS (SELECT 1 FROM cash_deposits cd WHERE cd.cash_transaction_id = t.id)
+    ORDER BY t.occurred_at`);
+  return list.map((t) => ({
+    id: t.id,
+    occurredAt: new Date(t.occurred_at).toISOString(),
+    amount: num(t.amount),
+    from: t.counterparty_name ?? "Cash",
+    note: t.note,
+    sorted: t.status === "sorted",
+  }));
+}
+
+export type CashEntry = Awaited<ReturnType<typeof getUndepositedCash>>[number];

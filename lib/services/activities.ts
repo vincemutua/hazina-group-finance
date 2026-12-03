@@ -8,9 +8,10 @@
 import type { Db } from "@/db/client";
 import * as repo from "@/lib/repositories/activities";
 import { eatDate } from "@/lib/data/time";
+import { suggestFee, type ServiceLine } from "@/lib/activities/fee";
 import { requireAmount, ServiceError } from "./result";
 
-export type ServiceLine = { name: string; basis: "per_member" | "total"; plannedAmount: number };
+export { suggestFee, type ServiceLine };
 
 export type ActivityInput = {
   kind: "registration" | "activity";
@@ -26,21 +27,6 @@ export type ActivityInput = {
   churchSupportAmount?: number | null;
   services?: ServiceLine[];
 };
-
-/** Round up to the next Ksh 50 (5,000 cents). */
-const ROUND = 5_000;
-
-/** The fee the budget suggests, or null when there isn't enough to work it out. */
-export function suggestFee(input: { services: ServiceLine[]; expectedHeadcount?: number | null; churchSupportAmount?: number | null }): number | null {
-  const fixed = input.services.filter((s) => s.basis === "total").reduce((t, s) => t + s.plannedAmount, 0);
-  const perMember = input.services.filter((s) => s.basis === "per_member").reduce((t, s) => t + s.plannedAmount, 0);
-  if (!fixed && !perMember) return null;
-  const headcount = input.expectedHeadcount ?? 0;
-  if (fixed && headcount <= 0) return null;
-  const raw = headcount > 0 ? (fixed + perMember * headcount - (input.churchSupportAmount ?? 0)) / headcount : perMember;
-  if (raw <= 0) return null;
-  return Math.ceil(raw / ROUND) * ROUND;
-}
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -118,6 +104,43 @@ export async function addExpectedParticipants(db: Db, activityId: number, member
   if (!a) throw new ServiceError("This activity no longer exists.");
   await repo.upsertParticipants(db, activityId, [...new Set(memberIds)], "expected");
   return { activityId };
+}
+
+/**
+ * Expect everyone who paid this year's registration (the year's member roster, §4.1) to take
+ * part. Returns how many members that is.
+ */
+export async function expectRegisteredMembers(db: Db, activityId: number) {
+  const a = await repo.activityById(db, activityId);
+  if (!a) throw new ServiceError("This activity no longer exists.");
+  if (a.kind === "registration") throw new ServiceError("Registration's members are the people who pay it.");
+  const reg = await repo.registrationOfYear(db, a.activityDate.slice(0, 4));
+  if (!reg) throw new ServiceError(`There's no registration for ${a.activityDate.slice(0, 4)} yet.`);
+  const ids = (await repo.paidByMember(db, reg.id)).filter((p) => p.paid > 0).map((p) => p.memberId);
+  if (!ids.length) throw new ServiceError(`Nobody has paid ${reg.name} yet.`);
+  await repo.upsertParticipants(db, activityId, ids, "expected");
+  return { activityId, added: ids.length, registration: reg.name };
+}
+
+/** Set one participant's status, e.g. withdrawn when they won't attend (no longer counted as owing). */
+export async function setParticipantStatus(db: Db, activityId: number, memberId: number, status: "expected" | "confirmed" | "withdrawn") {
+  const a = await repo.activityById(db, activityId);
+  if (!a) throw new ServiceError("This activity no longer exists.");
+  await repo.upsertParticipants(db, activityId, [memberId], status, true);
+  return { activityId };
+}
+
+/** Delete an activity entered by mistake. Refused once any money is recorded against it. */
+export async function deleteActivity(db: Db, id: number) {
+  return db.transaction(async (raw) => {
+    const tx = raw as Db;
+    const a = await repo.activityById(tx, id, { lock: true });
+    if (!a) throw new ServiceError("This activity no longer exists.");
+    if ((await repo.allocationCount(tx, id)) > 0)
+      throw new ServiceError(`${a.name} has payments or costs recorded against it, so it can't be deleted. Close it instead.`);
+    await repo.deleteActivityRow(tx, id);
+    return { activityId: id, name: a.name };
+  });
 }
 
 /** Close: the result (collected − spent) moves to the kitty, and nothing is held for it any more. */

@@ -125,3 +125,22 @@ export async function spentByService(db: Db, activityId: number) {
 export async function closedActivities(db: Db) {
   return db.select().from(activities).where(eq(activities.status, "closed")).orderBy(asc(activities.closedAt));
 }
+
+export async function allActivities(db: Db) {
+  return db.select().from(activities).orderBy(asc(activities.activityDate), asc(activities.id));
+}
+
+export async function deleteActivityRow(db: Db, id: number) {
+  await db.delete(activities).where(eq(activities.id, id));
+}
+
+/** The year's registration activity (kind registration, activity date in that year), if any. */
+export async function registrationOfYear(db: Db, year: string) {
+  const [row] = await db
+    .select()
+    .from(activities)
+    .where(and(eq(activities.kind, "registration"), sql`to_char(${activities.activityDate}, 'YYYY') = ${year}`))
+    .orderBy(asc(activities.id))
+    .limit(1);
+  return row ?? null;
+}
