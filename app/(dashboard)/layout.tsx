@@ -8,6 +8,7 @@ import {
 } from "@/components/dashboard/account-menu";
 import { getDemoState, getUnsortedCount } from "@/lib/data/dashboard";
 import { DemoBadge } from "@/components/dashboard/demo-badge";
+import { authDisabled } from "@/lib/auth/allowlist";
 import { requireUser } from "@/lib/auth/session";
 
 export default function DashboardLayout({ children }: LayoutProps<"/">) {
@@ -40,6 +41,16 @@ async function UnsortedBell() {
 async function Account() {
   const [user, demo] = await Promise.all([requireUser(), getDemoState()]);
   const badge = demo.demo ? <DemoBadge canReset={demo.canReset} /> : null;
+  if (authDisabled()) {
+    return (
+      <>
+        {badge}
+        <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground ring-1 ring-border">
+          Sign-in off
+        </span>
+      </>
+    );
+  }
   return (
     <>
       {badge}
