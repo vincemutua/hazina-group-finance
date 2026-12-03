@@ -5,7 +5,7 @@ import { Bell } from "lucide-react";
 export function BellLink({ count }: { count: number | null }) {
   return (
     <Link
-      href="/collections"
+      href="/transactions"
       className="relative grid size-10 place-items-center rounded-full bg-card ring-1 ring-border transition-colors hover:bg-accent"
       aria-label={count == null ? "Payments to sort" : `${count} payments to sort`}
     >

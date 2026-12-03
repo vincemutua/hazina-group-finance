@@ -19,7 +19,7 @@ export type Confidence = "high" | "medium" | "low";
 export type PlanLine = {
   memberId: number | null;
   activityId: number | null;
-  /** Category slug: activity | registration | contribution | donation. */
+  /** Category slug. Activity and registration lines carry their activityId; kitty lines: donation… */
   category: string;
   amount: number; // cents
 };
@@ -51,7 +51,7 @@ export type ActivityFacts = {
   id: number;
   name: string;
   fee: number | null; // cents per member
-  endDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD: the payment deadline
 };
 
 export type InboxContext = {
@@ -288,25 +288,6 @@ function plansForMembers(
       });
     }
   }
-  if (payer && members.length) {
-    const usual = Object.entries(payer.categoryCounts)
-      .filter(([slug]) => slug === "contribution" || slug === "registration")
-      .sort((a, b) => b[1] - a[1])[0];
-    if (usual && usual[1] >= 2) {
-      const amounts = splitEvenly(amount, members.length);
-      const uneven = new Set(amounts).size > 1;
-      const how = members.length === 1 ? "" : uneven ? ", split as evenly as possible (adjust if needed)" : ", split evenly";
-      plans.push({
-        key: `usual:${usual[0]}`,
-        label: `${usual[0] === "contribution" ? "Contribution" : "Registration"} · ${names(members, ctx)}`,
-        reason: `Their usual category (${usual[1]} times before)${how}`,
-        score: 0.42,
-        confidence: "low",
-        lines: members.map((memberId, i) => ({ memberId, activityId: null, category: usual[0], amount: amounts[i] })),
-      });
-    }
-  }
-
   // d) Sponsors and well-wishers: no members, and they give donations.
   if (relation === "payer" && payer && !payer.links.length) {
     const donations = payer.categoryCounts.donation ?? 0;

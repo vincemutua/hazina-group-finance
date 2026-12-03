@@ -13,18 +13,21 @@ const config = {
 
 type Point = { label: string; balance: number };
 
-/** The hero figure (one per view) with a 30-day balance trend and crosshair readout. */
+/**
+ * The hero figure (one per view): the group wallet + cash on hand, split into the kitty and
+ * what's held for open activities (requirements §4.6), with a 30-day balance trend.
+ */
 export function BalanceHero({
   total,
-  tillBalance,
-  generalBalance,
-  cashBalance,
+  kitty,
+  held,
+  notSorted,
   series,
 }: {
   total: number;
-  tillBalance: number;
-  generalBalance: number;
-  cashBalance: number;
+  kitty: number;
+  held: number;
+  notSorted: number;
   /** Labels are preformatted on the server. */
   series: Point[];
 }) {
@@ -36,12 +39,12 @@ export function BalanceHero({
     <section className="relative flex h-full min-w-0 flex-col gap-(--space-stack) overflow-hidden rounded-(--radius-card) bg-primary p-(--space-card) text-primary-foreground">
       <header className="flex min-h-9 items-start justify-between gap-3">
         <div className="pt-1.5">
-          <h2 className="text-sm font-medium">Group funds</h2>
-          <p className="mt-0.5 text-xs opacity-65">Sales Till + General line</p>
+          <h2 className="text-sm font-medium">Group wallet</h2>
+          <p className="mt-0.5 text-xs opacity-65">M-PESA wallet + cash on hand</p>
         </div>
         <RoundLink
           href="/reports"
-          label="Group funds"
+          label="Group wallet"
           className="bg-primary-foreground/10 ring-primary-foreground/15 hover:bg-primary-foreground hover:text-primary"
         />
       </header>
@@ -94,9 +97,9 @@ export function BalanceHero({
       </ChartContainer>
 
       <dl className="grid grid-cols-3 gap-3 border-t border-primary-foreground/15 pt-(--space-stack) text-xs">
-        <Stat label="Till" cents={tillBalance} />
-        <Stat label="General" cents={generalBalance} />
-        <Stat label="Cash (separate)" cents={cashBalance} />
+        <Stat label="Kitty" cents={kitty} />
+        <Stat label="Held for activities" cents={held} />
+        <Stat label="Not yet sorted" cents={notSorted} />
       </dl>
     </section>
   );

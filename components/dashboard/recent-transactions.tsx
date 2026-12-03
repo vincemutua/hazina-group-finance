@@ -56,7 +56,7 @@ export function RecentTransactions({ rows }: { rows: TransactionRow[] }) {
   const unsortedCount = rows.filter((r) => r.status === "unsorted").length;
 
   return (
-    <BentoCard title="Recent transactions" href="/collections">
+    <BentoCard title="Recent transactions" href="/transactions">
       <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)}>
         <TabsList className="h-10 w-full rounded-full bg-secondary p-1 sm:w-fit">
           {filters.map((f) => (

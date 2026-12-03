@@ -9,7 +9,7 @@ import { Inbox } from "@/components/inbox/inbox";
 
 export const metadata: Metadata = { title: "To sort" };
 
-export default function CollectionsPage({ searchParams }: PageProps<"/collections">) {
+export default function TransactionsPage({ searchParams }: PageProps<"/transactions">) {
   return (
     <div className="flex flex-col gap-(--space-stack)">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -20,7 +20,7 @@ export default function CollectionsPage({ searchParams }: PageProps<"/collection
           </p>
         </div>
         <Link
-          href="/collections/new"
+          href="/transactions/new"
           className="flex h-10 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
         >
           <Plus className="size-4" /> Add entry
@@ -33,7 +33,7 @@ export default function CollectionsPage({ searchParams }: PageProps<"/collection
   );
 }
 
-async function InboxLoader({ searchParams }: { searchParams: PageProps<"/collections">["searchParams"] }) {
+async function InboxLoader({ searchParams }: { searchParams: PageProps<"/transactions">["searchParams"] }) {
   const [data, params] = await Promise.all([getInbox(), searchParams]); // request-time, signed-in only
   // ?payment=123 opens that payment first (used after "Add entry").
   const focus = Number(Array.isArray(params.payment) ? params.payment[0] : params.payment) || null;

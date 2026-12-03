@@ -14,6 +14,7 @@ import {
   initialLines,
   lineKey,
   linesFromPlan,
+  isKitty,
   needsMember,
   owing,
   type Line,
@@ -112,19 +113,19 @@ export function Sorter({ payment, when, data, onConfirm }: Props) {
     commit(
       has
         ? lines.filter((l) => l.memberId !== id)
-        : [...lines.filter((l) => l.memberId !== null || l.newMemberName), { key: lineKey(), memberId: id, newMemberName: null, purpose: purpose === "c:donation" ? "" : purpose, amount: 0 }],
+        : [...lines.filter((l) => l.memberId !== null || l.newMemberName), { key: lineKey(), memberId: id, newMemberName: null, purpose: isKitty(purpose) ? "" : purpose, amount: 0 }],
     );
   };
 
   const addNewMember = (name: string) => {
     const clean = titleCase(name);
     if (clean.length < 2) return;
-    commit([...lines, { key: lineKey(), memberId: null, newMemberName: clean, purpose: common === "c:donation" ? "" : common, amount: 0 }]);
+    commit([...lines, { key: lineKey(), memberId: null, newMemberName: clean, purpose: isKitty(common) ? "" : common, amount: 0 }]);
     setQuery("");
   };
 
   const setCommonPurpose = (p: Purpose) => {
-    if (p === "c:donation" && !lines.some((l) => l.memberId || l.newMemberName)) {
+    if (isKitty(p) && !lines.some((l) => l.memberId || l.newMemberName)) {
       commit([{ key: lineKey(), memberId: null, newMemberName: null, purpose: p, amount: total }], false);
       return;
     }
@@ -137,7 +138,7 @@ export function Sorter({ payment, when, data, onConfirm }: Props) {
 
   const purposes: { value: Purpose; label: string; hint?: string }[] = [
     ...data.activities.map((a) => ({ value: `a:${a.id}`, label: a.name, hint: a.fee ? formatKsh(a.fee, { decimals: false }) : undefined })),
-    ...data.categories.filter((c) => c.slug !== "activity").map((c) => ({ value: `c:${c.slug}`, label: c.name })),
+    ...data.categories.map((c) => ({ value: `c:${c.slug}`, label: `${c.name} (kitty)` })),
   ];
 
   const confirm = () =>

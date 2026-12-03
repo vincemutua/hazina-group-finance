@@ -8,10 +8,10 @@ import { formatAxisKsh, formatKsh, formatKshShort } from "@/lib/format";
 
 // Stack order, bottom -> top. Colour follows the source (fixed slot), never its rank.
 const SERIES = [
-  { key: "sales", label: "Sales", color: "var(--series-1)" },
-  { key: "registrations", label: "Registrations", color: "var(--series-2)" },
+  { key: "registrations", label: "Registration", color: "var(--series-2)" },
   { key: "activities", label: "Activities", color: "var(--series-3)" },
-  { key: "contributions", label: "Contributions", color: "var(--series-4)" },
+  { key: "church", label: "Church support", color: "var(--series-1)" },
+  { key: "donations", label: "Donations & other", color: "var(--series-4)" },
   // Money not yet sorted has no source yet: de-emphasis grey, never a categorical hue.
   { key: "unsorted", label: "Not yet sorted", color: "var(--viz-deemph)" },
 ] as const;

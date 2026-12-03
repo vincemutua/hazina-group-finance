@@ -28,7 +28,7 @@ export type InboxPayment = {
 
 export type InboxPayer = { id: number; displayName: string; phoneMasked: string; memberIds: number[] };
 
-export type InboxCategory = { id: number; slug: string; name: string; perMember: boolean };
+export type InboxCategory = { id: number; slug: string; name: string };
 
 export type InboxData = {
   payments: InboxPayment[];
@@ -48,10 +48,11 @@ export async function loadInbox(run: Run): Promise<InboxData> {
   const [unsorted, payerRows, linkRows, memberRows, activityRows, paidRows, lastRows, countRows, categoryRows] =
     await Promise.all([
       run<{ id: number; account: string; occurred_at: Date | string; amount: string; sender_name: string | null; sender_phone_masked: string | null; note: string | null }>(sql`
-        SELECT p.id, a.name AS account, p.occurred_at, p.amount, p.sender_name, p.sender_phone_masked, p.note
-        FROM payments p JOIN accounts a ON a.id = p.account_id
-        WHERE p.status = 'unsorted' AND p.direction = 'in'
-        ORDER BY p.occurred_at DESC
+        SELECT t.id, a.name AS account, t.occurred_at, t.amount, t.counterparty_name AS sender_name,
+               t.counterparty_phone_masked AS sender_phone_masked, t.note
+        FROM transactions t JOIN accounts a ON a.id = t.account_id
+        WHERE t.status = 'unsorted' AND t.direction = 'in' AND t.type = 'payment_in'
+        ORDER BY t.occurred_at DESC
         LIMIT 200`),
       run<{ id: number; display_name: string; phone_masked: string; name_variants: string[] | string }>(sql`
         SELECT id, display_name, phone_masked, name_variants FROM payers`),
@@ -61,30 +62,33 @@ export async function loadInbox(run: Run): Promise<InboxData> {
       run<{ id: number; full_name: string }>(sql`
         SELECT id, full_name FROM members WHERE active ORDER BY full_name`),
       run<{ id: number; name: string; fee_per_member: string | null; end_date: Date | string }>(sql`
-        SELECT id, name, fee_per_member, end_date FROM activities WHERE status = 'open' ORDER BY end_date`),
+        SELECT id, name, fee_per_member, deadline AS end_date FROM activities WHERE status = 'open' ORDER BY deadline, id`),
       run<{ member_id: number; activity_id: number; paid: string }>(sql`
         SELECT al.member_id, al.activity_id, SUM(al.amount) AS paid
-        FROM allocations al JOIN activities ac ON ac.id = al.activity_id
-        WHERE ac.status = 'open' AND al.member_id IS NOT NULL
+        FROM allocations al
+        JOIN activities ac ON ac.id = al.activity_id
+        JOIN transactions t ON t.id = al.transaction_id
+        WHERE ac.status = 'open' AND al.member_id IS NOT NULL AND t.direction = 'in' AND t.status <> 'not_group'
         GROUP BY 1, 2`),
       // The most recent sorted payment of each payer, with its allocations.
       run<{ payer_id: number; amount: string; member_id: number | null; activity_id: number | null; slug: string; line_amount: string }>(sql`
         WITH last AS (
           SELECT DISTINCT ON (payer_id) id, payer_id, amount
-          FROM payments WHERE status = 'sorted' AND payer_id IS NOT NULL
+          FROM transactions WHERE status = 'sorted' AND type = 'payment_in' AND payer_id IS NOT NULL
           ORDER BY payer_id, occurred_at DESC
         )
         SELECT last.payer_id, last.amount, al.member_id, al.activity_id, c.slug, al.amount AS line_amount
-        FROM last JOIN allocations al ON al.payment_id = last.id JOIN categories c ON c.id = al.category_id
+        FROM last JOIN allocations al ON al.transaction_id = last.id JOIN categories c ON c.id = al.category_id
         ORDER BY al.id`),
       run<{ payer_id: number; slug: string; n: string }>(sql`
-        SELECT p.payer_id, c.slug, COUNT(DISTINCT p.id) AS n
-        FROM payments p JOIN allocations al ON al.payment_id = p.id JOIN categories c ON c.id = al.category_id
-        WHERE p.status = 'sorted' AND p.payer_id IS NOT NULL
+        SELECT t.payer_id, c.slug, COUNT(DISTINCT t.id) AS n
+        FROM transactions t JOIN allocations al ON al.transaction_id = t.id JOIN categories c ON c.id = al.category_id
+        WHERE t.status = 'sorted' AND t.type = 'payment_in' AND t.payer_id IS NOT NULL
         GROUP BY 1, 2`),
-      run<{ id: number; slug: string; name: string; per_member: boolean }>(sql`
-        SELECT id, slug, name, per_member FROM categories
-        WHERE kind = 'income' AND slug IN ('activity', 'registration', 'contribution', 'donation')
+      // Kitty income a member payment can be sorted to (church support comes by bank, not here).
+      run<{ id: number; slug: string; name: string }>(sql`
+        SELECT id, slug, name FROM categories
+        WHERE kind = 'income' AND kitty AND slug IN ('donation', 'other-income')
         ORDER BY sort_order`),
     ]);
 
@@ -165,7 +169,7 @@ export async function loadInbox(run: Run): Promise<InboxData> {
     members,
     payers: neededPayers,
     activities: openActivities.map((a) => ({ ...a, paidCount: paidCount.get(a.id) ?? 0 })),
-    categories: categoryRows.map((c) => ({ id: c.id, slug: c.slug, name: c.name, perMember: c.per_member })),
+    categories: categoryRows.map((c) => ({ id: c.id, slug: c.slug, name: c.name })),
     paid: Object.fromEntries(paid),
   };
 }

@@ -1,8 +1,13 @@
-// Drizzle schema (docs/requirements.md §7).
+// Drizzle schema (docs/requirements.md §8).
 // Every table has RLS on with no policies, so Supabase's public Data API cannot read
 // them. The app connects as the database owner (DATABASE_URL), which bypasses RLS.
 // Money is always integer cents (bigint, read as a JS number: safe up to ~Ksh 90 trillion).
 // Timestamps are stored in UTC (timestamptz) and shown in East Africa Time.
+//
+// Store events, calculate totals: balances, the kitty, Paid / Owing and surpluses are worked
+// out from transactions and allocations (lib/services), never stored as running figures.
+// The one exception is activities.result_to_kitty: the surplus or shortfall fixed at the
+// moment an activity is closed.
 
 import { relations, sql } from "drizzle-orm";
 import {
@@ -24,51 +29,61 @@ import {
 const cents = (name: string) => bigint(name, { mode: "number" });
 const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
 
-export const accountType = pgEnum("account_type", ["till", "phone", "cash"]);
+export const accountType = pgEnum("account_type", ["phone", "cash", "till"]);
+export const wallet = pgEnum("wallet", ["mpesa", "pochi", "cash"]);
 export const direction = pgEnum("direction", ["in", "out"]);
-export const paymentSource = pgEnum("payment_source", ["daraja", "statement", "manual", "seed"]);
-export const paymentStatus = pgEnum("payment_status", ["unsorted", "sorted"]);
+/** How a statement row (or a manual entry) is treated: requirements §5.2. */
+export const transactionType = pgEnum("transaction_type", [
+  "payment_in",
+  "church_support",
+  "cost",
+  "fee",
+  "pochi_movement",
+  "fuliza",
+  "cash_deposit",
+  "other",
+]);
+export const transactionStatus = pgEnum("transaction_status", ["unsorted", "sorted", "not_group"]);
+/** How money went out. */
+export const channel = pgEnum("channel", ["send_money", "pochi", "paybill", "buy_goods", "cash"]);
+export const payerType = pgEnum("payer_type", ["member", "guardian", "both"]);
+export const relationship = pgEnum("relationship", ["self", "parent", "guardian", "sibling", "other"]);
 export const categoryKind = pgEnum("category_kind", ["income", "expense", "transfer"]);
+export const activityKind = pgEnum("activity_kind", ["registration", "activity"]);
 export const activityStatus = pgEnum("activity_status", ["open", "closed"]);
+export const serviceBasis = pgEnum("service_basis", ["per_member", "total"]);
+export const participantStatus = pgEnum("participant_status", ["expected", "confirmed", "withdrawn"]);
 
-/** The money holders: Sales Till, General line, Cash. */
+/** Where money is held: the group wallet (a dedicated M-PESA line) and cash on hand. Later a Till. */
 export const accounts = pgTable("accounts", {
   id: serial("id").primaryKey(),
-  slug: text("slug").notNull().unique(), // "till" | "general" | "cash"
+  slug: text("slug").notNull().unique(), // "wallet" | "cash" (later "till")
   name: text("name").notNull(),
   type: accountType("type").notNull(),
-  detail: text("detail"), // e.g. "Buy Goods · Till ••• 482"
+  detail: text("detail"),
+  /** Balance on the day Hazina starts keeping the books (0 for a fresh start). */
   openingBalance: cents("opening_balance").notNull().default(0),
-  openingDate: date("opening_date").notNull(),
+  openingDate: date("opening_date"),
   createdAt: createdAt(),
 }).enableRLS();
 
+/**
+ * What an allocation is for. Activity payments take their category from the activity's kind;
+ * `kitty` marks the categories used for money with no activity (into or out of the kitty).
+ */
 export const categories = pgTable("categories", {
   id: serial("id").primaryKey(),
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
   kind: categoryKind("kind").notNull(),
-  /** Whether allocations in this category are for a member (registration, activity payment). */
-  perMember: boolean("per_member").notNull().default(false),
+  kitty: boolean("kitty").notNull().default(false),
   sortOrder: integer("sort_order").notNull().default(0),
 }).enableRLS();
 
-export const members = pgTable(
-  "members",
-  {
-    id: serial("id").primaryKey(),
-    fullName: text("full_name").notNull(),
-    phone: text("phone"),
-    active: boolean("active").notNull().default(true),
-    createdAt: createdAt(),
-  },
-  (t) => [index("members_full_name_idx").on(t.fullName)],
-).enableRLS();
-
 /**
- * A person who sends money (often a parent). Identified by their normalised
- * M-PESA name plus the visible part of their phone number, so two different
- * "JOHN KAMAU"s with different phones stay separate.
+ * A person who sends money: a member paying for themselves, a guardian, or both.
+ * Identified by their normalised M-PESA name plus the visible part of their phone number,
+ * so two different "JOHN KAMAU"s with different phones stay separate.
  */
 export const payers = pgTable(
   "payers",
@@ -77,10 +92,25 @@ export const payers = pgTable(
     displayName: text("display_name").notNull(),
     normalizedName: text("normalized_name").notNull(),
     phoneMasked: text("phone_masked").notNull().default(""),
+    type: payerType("type"),
     nameVariants: text("name_variants").array().notNull().default(sql`'{}'::text[]`),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("payers_identity_idx").on(t.normalizedName, t.phoneMasked)],
+).enableRLS();
+
+export const members = pgTable(
+  "members",
+  {
+    id: serial("id").primaryKey(),
+    fullName: text("full_name").notNull(),
+    phone: text("phone"),
+    /** The member's own payer record, when they pay for themselves. */
+    payerId: integer("payer_id").references(() => payers.id, { onDelete: "set null" }),
+    active: boolean("active").notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [index("members_full_name_idx").on(t.fullName)],
 ).enableRLS();
 
 /** Remembered payer -> member links, strengthened each time the treasurer confirms one. */
@@ -93,122 +123,219 @@ export const payerMembers = pgTable(
     memberId: integer("member_id")
       .notNull()
       .references(() => members.id, { onDelete: "cascade" }),
-    relationship: text("relationship"),
+    relationship: relationship("relationship"),
     timesConfirmed: integer("times_confirmed").notNull().default(0),
     lastConfirmedAt: timestamp("last_confirmed_at", { withTimezone: true }),
   },
   (t) => [primaryKey({ columns: [t.payerId, t.memberId] })],
 ).enableRLS();
 
+/** Who money is paid to, remembered so the next cost to them sorts itself. */
+export const payees = pgTable(
+  "payees",
+  {
+    id: serial("id").primaryKey(),
+    displayName: text("display_name").notNull(),
+    normalizedName: text("normalized_name").notNull(),
+    channel: channel("channel").notNull(),
+    numberMasked: text("number_masked").notNull().default(""),
+    defaultService: text("default_service"),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("payees_identity_idx").on(t.normalizedName, t.channel, t.numberMasked)],
+).enableRLS();
+
+/**
+ * An activity (or the yearly registration). The fee is the same for every member and is
+ * locked once collection starts. "Planned" = open with collection not started yet.
+ */
 export const activities = pgTable(
   "activities",
   {
     id: serial("id").primaryKey(),
+    kind: activityKind("kind").notNull().default("activity"),
     name: text("name").notNull(),
-    feePerMember: cents("fee_per_member"),
-    startDate: date("start_date").notNull(),
-    endDate: date("end_date").notNull(),
+    venue: text("venue"),
+    feePerMember: cents("fee_per_member").notNull(),
+    expectedHeadcount: integer("expected_headcount"),
+    /** Church support promised for the activity (planning figure; what arrives is a transaction). */
+    churchSupportAmount: cents("church_support_amount").notNull().default(0),
+    activityDate: date("activity_date").notNull(),
+    collectionStart: date("collection_start").notNull(),
+    deadline: date("deadline").notNull(),
     status: activityStatus("status").notNull().default("open"),
-    createdAt: createdAt(),
-  },
-  (t) => [check("activities_fee_positive", sql`${t.feePerMember} IS NULL OR ${t.feePerMember} > 0`)],
-).enableRLS();
-
-/** What M-PESA (or the treasurer, for cash) recorded. One row per transaction. */
-export const payments = pgTable(
-  "payments",
-  {
-    id: serial("id").primaryKey(),
-    accountId: integer("account_id")
-      .notNull()
-      .references(() => accounts.id),
-    /** Unique so re-imports never duplicate. Cash entries get a generated CASH-… code. */
-    mpesaReceipt: text("mpesa_receipt").notNull().unique(),
-    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
-    direction: direction("direction").notNull(),
-    amount: cents("amount").notNull(),
-    senderName: text("sender_name"),
-    senderPhoneMasked: text("sender_phone_masked"),
-    rawDetails: text("raw_details"),
-    note: text("note"),
-    source: paymentSource("source").notNull(),
-    status: paymentStatus("status").notNull().default("unsorted"),
-    payerId: integer("payer_id").references(() => payers.id, { onDelete: "set null" }),
-    sortedAt: timestamp("sorted_at", { withTimezone: true }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    /** Fixed at closing: surplus (+) moved to the kitty, or shortfall (−) drawn from it. */
+    resultToKitty: cents("result_to_kitty"),
     createdAt: createdAt(),
   },
   (t) => [
-    check("payments_amount_positive", sql`${t.amount} > 0`),
-    index("payments_status_idx").on(t.status, t.occurredAt),
-    index("payments_account_time_idx").on(t.accountId, t.occurredAt),
+    check("activities_fee_positive", sql`${t.feePerMember} > 0`),
+    check("activities_headcount_positive", sql`${t.expectedHeadcount} IS NULL OR ${t.expectedHeadcount} > 0`),
+    check("activities_support_not_negative", sql`${t.churchSupportAmount} >= 0`),
+    check("activities_deadline_after_start", sql`${t.deadline} >= ${t.collectionStart}`),
+    check("activities_closed_has_result", sql`(${t.status} = 'open') = (${t.closedAt} IS NULL)`),
+    index("activities_date_idx").on(t.activityDate),
   ],
 ).enableRLS();
 
-/**
- * A piece of a payment assigned to a member and/or activity, under a category.
- * The allocations of a payment must add up to its amount (enforced when sorting).
- */
-export const allocations = pgTable(
-  "allocations",
+/** Budget lines: a fixed total (transport, venue) or an amount per member (food). */
+export const activityServices = pgTable(
+  "activity_services",
   {
     id: serial("id").primaryKey(),
-    paymentId: integer("payment_id")
+    activityId: integer("activity_id")
       .notNull()
-      .references(() => payments.id, { onDelete: "cascade" }),
-    memberId: integer("member_id").references(() => members.id, { onDelete: "set null" }),
-    activityId: integer("activity_id").references(() => activities.id, { onDelete: "set null" }),
-    categoryId: integer("category_id")
-      .notNull()
-      .references(() => categories.id),
-    amount: cents("amount").notNull(),
-    createdAt: createdAt(),
+      .references(() => activities.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    basis: serviceBasis("basis").notNull(),
+    plannedAmount: cents("planned_amount").notNull(),
   },
   (t) => [
-    check("allocations_amount_positive", sql`${t.amount} > 0`),
-    index("allocations_payment_idx").on(t.paymentId),
-    index("allocations_member_idx").on(t.memberId),
-    index("allocations_activity_idx").on(t.activityId),
+    check("activity_services_amount_positive", sql`${t.plannedAmount} > 0`),
+    index("activity_services_activity_idx").on(t.activityId),
   ],
 ).enableRLS();
 
-/** Money moved between the group's own lines (never income). Fees are tracked as costs. */
-export const transfers = pgTable("transfers", {
-  id: serial("id").primaryKey(),
-  fromPaymentId: integer("from_payment_id")
-    .notNull()
-    .references(() => payments.id, { onDelete: "cascade" }),
-  toPaymentId: integer("to_payment_id")
-    .notNull()
-    .references(() => payments.id, { onDelete: "cascade" }),
-  feePaymentId: integer("fee_payment_id").references(() => payments.id, { onDelete: "set null" }),
-  fee: cents("fee").notNull().default(0),
-}).enableRLS();
+/** Who is expected to pay for an activity: everyone who has paid, plus anyone added as expected. */
+export const activityParticipants = pgTable(
+  "activity_participants",
+  {
+    activityId: integer("activity_id")
+      .notNull()
+      .references(() => activities.id, { onDelete: "cascade" }),
+    memberId: integer("member_id")
+      .notNull()
+      .references(() => members.id, { onDelete: "cascade" }),
+    status: participantStatus("status").notNull().default("expected"),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.activityId, t.memberId] })],
+).enableRLS();
 
 export const statementImports = pgTable("statement_imports", {
   id: serial("id").primaryKey(),
   accountId: integer("account_id")
     .notNull()
     .references(() => accounts.id),
+  fileName: text("file_name").notNull(),
   periodStart: date("period_start").notNull(),
   periodEnd: date("period_end").notNull(),
-  fileName: text("file_name").notNull(),
   importedAt: timestamp("imported_at", { withTimezone: true }).notNull().defaultNow(),
+}).enableRLS();
+
+/**
+ * One M-PESA statement row, or one manual entry (cash, a payment typed in, an expense).
+ * The receipt is not unique on its own: a transfer and its charge share one (§5.3).
+ */
+export const transactions = pgTable(
+  "transactions",
+  {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id")
+      .notNull()
+      .references(() => accounts.id),
+    importId: integer("import_id").references(() => statementImports.id, { onDelete: "set null" }),
+    mpesaReceipt: text("mpesa_receipt"),
+    wallet: wallet("wallet").notNull(),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
+    direction: direction("direction").notNull(),
+    amount: cents("amount").notNull(),
+    balanceAfter: cents("balance_after"),
+    counterpartyName: text("counterparty_name"),
+    counterpartyPhoneMasked: text("counterparty_phone_masked"),
+    detailsRaw: text("details_raw"),
+    type: transactionType("type").notNull(),
+    channel: channel("channel"),
+    payerId: integer("payer_id").references(() => payers.id, { onDelete: "set null" }),
+    payeeId: integer("payee_id").references(() => payees.id, { onDelete: "set null" }),
+    /** A fee points to the transfer it was charged on. */
+    parentTransactionId: integer("parent_transaction_id"),
+    status: transactionStatus("status").notNull().default("unsorted"),
+    note: text("note"),
+    sortedAt: timestamp("sorted_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("transactions_amount_positive", sql`${t.amount} > 0`),
+    // Duplicate rule (§5.3): receipt + type + amount + direction. Cash entries have no receipt.
+    uniqueIndex("transactions_dedupe_idx").on(t.mpesaReceipt, t.type, t.amount, t.direction),
+    index("transactions_status_idx").on(t.status, t.occurredAt),
+    index("transactions_account_time_idx").on(t.accountId, t.occurredAt),
+    index("transactions_parent_idx").on(t.parentTransactionId),
+  ],
+).enableRLS();
+
+/**
+ * A piece of a transaction: amount -> member and/or activity (and service, for costs), under a
+ * category. A transaction's allocations add up to its amount (enforced by the services).
+ */
+export const allocations = pgTable(
+  "allocations",
+  {
+    id: serial("id").primaryKey(),
+    transactionId: integer("transaction_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    memberId: integer("member_id").references(() => members.id, { onDelete: "set null" }),
+    activityId: integer("activity_id").references(() => activities.id, { onDelete: "restrict" }),
+    activityServiceId: integer("activity_service_id").references(() => activityServices.id, { onDelete: "set null" }),
+    categoryId: integer("category_id")
+      .notNull()
+      .references(() => categories.id),
+    amount: cents("amount").notNull(),
+    /** Paid after the activity's deadline: still counts, shown as Late. */
+    isLate: boolean("is_late").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("allocations_amount_positive", sql`${t.amount} > 0`),
+    index("allocations_transaction_idx").on(t.transactionId),
+    index("allocations_member_idx").on(t.memberId),
+    index("allocations_activity_idx").on(t.activityId),
+  ],
+).enableRLS();
+
+/** Links cash entries to the M-PESA deposit that covers them. A deposit is a transfer, never income. */
+export const cashDeposits = pgTable(
+  "cash_deposits",
+  {
+    depositTransactionId: integer("deposit_transaction_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+    cashTransactionId: integer("cash_transaction_id")
+      .notNull()
+      .references(() => transactions.id, { onDelete: "cascade" }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.depositTransactionId, t.cashTransactionId] }),
+    uniqueIndex("cash_deposits_cash_once_idx").on(t.cashTransactionId),
+  ],
+).enableRLS();
+
+/** Small key/value facts about this database, e.g. that it holds demo data. */
+export const appMeta = pgTable("app_meta", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }).enableRLS();
 
 // ---- Relations (for the relational query API) ----
 
-export const accountsRelations = relations(accounts, ({ many }) => ({ payments: many(payments) }));
+export const accountsRelations = relations(accounts, ({ many }) => ({ transactions: many(transactions) }));
 
-export const paymentsRelations = relations(payments, ({ one, many }) => ({
-  account: one(accounts, { fields: [payments.accountId], references: [accounts.id] }),
-  payer: one(payers, { fields: [payments.payerId], references: [payers.id] }),
+export const transactionsRelations = relations(transactions, ({ one, many }) => ({
+  account: one(accounts, { fields: [transactions.accountId], references: [accounts.id] }),
+  payer: one(payers, { fields: [transactions.payerId], references: [payers.id] }),
+  payee: one(payees, { fields: [transactions.payeeId], references: [payees.id] }),
   allocations: many(allocations),
 }));
 
 export const allocationsRelations = relations(allocations, ({ one }) => ({
-  payment: one(payments, { fields: [allocations.paymentId], references: [payments.id] }),
+  transaction: one(transactions, { fields: [allocations.transactionId], references: [transactions.id] }),
   member: one(members, { fields: [allocations.memberId], references: [members.id] }),
   activity: one(activities, { fields: [allocations.activityId], references: [activities.id] }),
+  service: one(activityServices, { fields: [allocations.activityServiceId], references: [activityServices.id] }),
   category: one(categories, { fields: [allocations.categoryId], references: [categories.id] }),
 }));
 
@@ -218,7 +345,7 @@ export const membersRelations = relations(members, ({ many }) => ({
 }));
 
 export const payersRelations = relations(payers, ({ many }) => ({
-  payments: many(payments),
+  transactions: many(transactions),
   memberLinks: many(payerMembers),
 }));
 
@@ -227,10 +354,20 @@ export const payerMembersRelations = relations(payerMembers, ({ one }) => ({
   member: one(members, { fields: [payerMembers.memberId], references: [members.id] }),
 }));
 
-export const activitiesRelations = relations(activities, ({ many }) => ({ allocations: many(allocations) }));
+export const activitiesRelations = relations(activities, ({ many }) => ({
+  allocations: many(allocations),
+  services: many(activityServices),
+  participants: many(activityParticipants),
+}));
+
+export const activityServicesRelations = relations(activityServices, ({ one }) => ({
+  activity: one(activities, { fields: [activityServices.activityId], references: [activities.id] }),
+}));
+
 export const categoriesRelations = relations(categories, ({ many }) => ({ allocations: many(allocations) }));
 
-export type Payment = typeof payments.$inferSelect;
+export type Transaction = typeof transactions.$inferSelect;
 export type Member = typeof members.$inferSelect;
 export type Activity = typeof activities.$inferSelect;
+export type ActivityService = typeof activityServices.$inferSelect;
 export type Category = typeof categories.$inferSelect;

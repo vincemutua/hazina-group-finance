@@ -70,7 +70,7 @@ export function Inbox({ data, when, focusId = null }: { data: InboxData; when: R
         </span>
         <p className="text-lg font-semibold">All sorted</p>
         <p className="max-w-sm text-sm text-muted-foreground">New M-PESA payments land here. Each one you sort teaches Hazina who pays for whom.</p>
-        <Link href="/collections/new" className="mt-2 text-sm font-medium text-primary underline-offset-4 hover:underline">Add cash or a missed payment</Link>
+        <Link href="/transactions/new" className="mt-2 text-sm font-medium text-primary underline-offset-4 hover:underline">Record a payment</Link>
       </div>
     );
   }

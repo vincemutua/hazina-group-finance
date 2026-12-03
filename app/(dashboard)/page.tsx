@@ -4,16 +4,14 @@ import { BalanceHero } from "@/components/dashboard/balance-hero";
 import { FlowCard } from "@/components/dashboard/flow-card";
 import { MpesaLines } from "@/components/dashboard/mpesa-lines";
 import { RecentTransactions } from "@/components/dashboard/recent-transactions";
+import { RegistrationCard } from "@/components/dashboard/registration-card";
 import { ToSortQueue } from "@/components/dashboard/to-sort-queue";
-import { TodaySales } from "@/components/dashboard/today-sales";
 import { CashFlowChart } from "@/components/viz/cash-flow-chart";
 import { IncomeChart } from "@/components/viz/income-chart";
-import { SalesHeatmap } from "@/components/viz/sales-heatmap";
 import { SpendingBreakdown } from "@/components/viz/spending-breakdown";
 import { DashboardSkeleton } from "@/components/dashboard/dashboard-skeleton";
 import { getDashboardData } from "@/lib/data/dashboard";
 import { formatLongDateEAT } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 /**
  * Bento grid. Column spans per breakpoint:
@@ -38,7 +36,6 @@ export default function HomePage() {
 
 async function Dashboard() {
   const d = await getDashboardData();
-  const lines = [d.accounts.till, d.accounts.general].filter((a) => a != null);
 
   return (
     <div className="flex flex-col gap-(--space-grid)">
@@ -52,13 +49,7 @@ async function Dashboard() {
       <div className="grid grid-cols-2 gap-(--space-grid) md:grid-cols-6 lg:grid-cols-12">
         {/* Headline: hero figure + KPI tiles */}
         <div className={span.hero}>
-          <BalanceHero
-            total={d.groupFunds}
-            tillBalance={d.accounts.till?.balance ?? 0}
-            generalBalance={d.accounts.general?.balance ?? 0}
-            cashBalance={d.accounts.cash?.balance ?? 0}
-            series={d.series}
-          />
+          <BalanceHero total={d.kitty.total} kitty={d.kitty.kitty} held={d.kitty.held} notSorted={d.kitty.notSorted} series={d.series} />
         </div>
         <div className={span.tile}>
           <FlowCard kind="in" {...d.flows.in} trend={d.flowTrend.in} />
@@ -67,7 +58,7 @@ async function Dashboard() {
           <FlowCard kind="out" {...d.flows.out} trend={d.flowTrend.out} />
         </div>
         <div className={span.tileWide}>
-          <TodaySales {...d.todaySales} />
+          <RegistrationCard registration={d.registration} />
         </div>
         <div className={span.tileWide}>
           <ToSortQueue items={d.queue} />
@@ -92,10 +83,8 @@ async function Dashboard() {
         <div className={span.main}>
           <RecentTransactions rows={d.transactions} />
         </div>
-        <div className={cn(span.side, "flex flex-col gap-(--space-grid)")}>
-          {/* h-auto: share the column with the M-PESA cards instead of filling it. */}
-          <SalesHeatmap weeks={d.heatmap} className="h-auto" />
-          <MpesaLines lines={lines.map((a) => ({ id: a.slug, name: a.name, detail: a.detail ?? "", balance: a.balance }))} />
+        <div className={span.side}>
+          <MpesaLines accounts={d.accounts} />
         </div>
       </div>
     </div>

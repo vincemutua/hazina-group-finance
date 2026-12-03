@@ -1,5 +1,5 @@
 {
-  "id": "1ce7b594-4442-40ec-b84b-b15faaa5d5f6",
+  "id": "bacb7c3a-9501-4902-8d6a-b263ad5a2932",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -50,7 +50,7 @@
           "name": "opening_date",
           "type": "date",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -74,7 +74,7 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.activities": {
       "name": "activities",
@@ -86,26 +86,59 @@
           "primaryKey": true,
           "notNull": true
         },
+        "kind": {
+          "name": "kind",
+          "type": "activity_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'activity'"
+        },
         "name": {
           "name": "name",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
+        "venue": {
+          "name": "venue",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "fee_per_member": {
           "name": "fee_per_member",
           "type": "bigint",
           "primaryKey": false,
+          "notNull": true
+        },
+        "expected_headcount": {
+          "name": "expected_headcount",
+          "type": "integer",
+          "primaryKey": false,
           "notNull": false
         },
-        "start_date": {
-          "name": "start_date",
+        "church_support_amount": {
+          "name": "church_support_amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "activity_date": {
+          "name": "activity_date",
           "type": "date",
           "primaryKey": false,
           "notNull": true
         },
-        "end_date": {
-          "name": "end_date",
+        "collection_start": {
+          "name": "collection_start",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deadline": {
+          "name": "deadline",
           "type": "date",
           "primaryKey": false,
           "notNull": true
@@ -118,6 +151,95 @@
           "notNull": true,
           "default": "'open'"
         },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "result_to_kitty": {
+          "name": "result_to_kitty",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "activities_date_idx": {
+          "name": "activities_date_idx",
+          "columns": [
+            {
+              "expression": "activity_date",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "activities_fee_positive": {
+          "name": "activities_fee_positive",
+          "value": "\"activities\".\"fee_per_member\" > 0"
+        },
+        "activities_headcount_positive": {
+          "name": "activities_headcount_positive",
+          "value": "\"activities\".\"expected_headcount\" IS NULL OR \"activities\".\"expected_headcount\" > 0"
+        },
+        "activities_support_not_negative": {
+          "name": "activities_support_not_negative",
+          "value": "\"activities\".\"church_support_amount\" >= 0"
+        },
+        "activities_deadline_after_start": {
+          "name": "activities_deadline_after_start",
+          "value": "\"activities\".\"deadline\" >= \"activities\".\"collection_start\""
+        },
+        "activities_closed_has_result": {
+          "name": "activities_closed_has_result",
+          "value": "(\"activities\".\"status\" = 'open') = (\"activities\".\"closed_at\" IS NULL)"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.activity_participants": {
+      "name": "activity_participants",
+      "schema": "",
+      "columns": {
+        "activity_id": {
+          "name": "activity_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "member_id": {
+          "name": "member_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "participant_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'expected'"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -127,17 +249,126 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {},
+      "foreignKeys": {
+        "activity_participants_activity_id_activities_id_fk": {
+          "name": "activity_participants_activity_id_activities_id_fk",
+          "tableFrom": "activity_participants",
+          "tableTo": "activities",
+          "columnsFrom": [
+            "activity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "activity_participants_member_id_members_id_fk": {
+          "name": "activity_participants_member_id_members_id_fk",
+          "tableFrom": "activity_participants",
+          "tableTo": "members",
+          "columnsFrom": [
+            "member_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "activity_participants_activity_id_member_id_pk": {
+          "name": "activity_participants_activity_id_member_id_pk",
+          "columns": [
+            "activity_id",
+            "member_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.activity_services": {
+      "name": "activity_services",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "activity_id": {
+          "name": "activity_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "basis": {
+          "name": "basis",
+          "type": "service_basis",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "planned_amount": {
+          "name": "planned_amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "activity_services_activity_idx": {
+          "name": "activity_services_activity_idx",
+          "columns": [
+            {
+              "expression": "activity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "activity_services_activity_id_activities_id_fk": {
+          "name": "activity_services_activity_id_activities_id_fk",
+          "tableFrom": "activity_services",
+          "tableTo": "activities",
+          "columnsFrom": [
+            "activity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "activities_fee_positive": {
-          "name": "activities_fee_positive",
-          "value": "\"activities\".\"fee_per_member\" IS NULL OR \"activities\".\"fee_per_member\" > 0"
+        "activity_services_amount_positive": {
+          "name": "activity_services_amount_positive",
+          "value": "\"activity_services\".\"planned_amount\" > 0"
         }
       },
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.allocations": {
       "name": "allocations",
@@ -149,8 +380,8 @@
           "primaryKey": true,
           "notNull": true
         },
-        "payment_id": {
-          "name": "payment_id",
+        "transaction_id": {
+          "name": "transaction_id",
           "type": "integer",
           "primaryKey": false,
           "notNull": true
@@ -167,6 +398,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "activity_service_id": {
+          "name": "activity_service_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "category_id": {
           "name": "category_id",
           "type": "integer",
@@ -179,6 +416,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "is_late": {
+          "name": "is_late",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -188,11 +432,11 @@
         }
       },
       "indexes": {
-        "allocations_payment_idx": {
-          "name": "allocations_payment_idx",
+        "allocations_transaction_idx": {
+          "name": "allocations_transaction_idx",
           "columns": [
             {
-              "expression": "payment_id",
+              "expression": "transaction_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -235,12 +479,12 @@
         }
       },
       "foreignKeys": {
-        "allocations_payment_id_payments_id_fk": {
-          "name": "allocations_payment_id_payments_id_fk",
+        "allocations_transaction_id_transactions_id_fk": {
+          "name": "allocations_transaction_id_transactions_id_fk",
           "tableFrom": "allocations",
-          "tableTo": "payments",
+          "tableTo": "transactions",
           "columnsFrom": [
-            "payment_id"
+            "transaction_id"
           ],
           "columnsTo": [
             "id"
@@ -271,6 +515,19 @@
           "columnsTo": [
             "id"
           ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "allocations_activity_service_id_activity_services_id_fk": {
+          "name": "allocations_activity_service_id_activity_services_id_fk",
+          "tableFrom": "allocations",
+          "tableTo": "activity_services",
+          "columnsFrom": [
+            "activity_service_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -297,7 +554,115 @@
           "value": "\"allocations\".\"amount\" > 0"
         }
       },
-      "isRLSEnabled": false
+      "isRLSEnabled": true
+    },
+    "public.app_meta": {
+      "name": "app_meta",
+      "schema": "",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.cash_deposits": {
+      "name": "cash_deposits",
+      "schema": "",
+      "columns": {
+        "deposit_transaction_id": {
+          "name": "deposit_transaction_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cash_transaction_id": {
+          "name": "cash_transaction_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "cash_deposits_cash_once_idx": {
+          "name": "cash_deposits_cash_once_idx",
+          "columns": [
+            {
+              "expression": "cash_transaction_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "cash_deposits_deposit_transaction_id_transactions_id_fk": {
+          "name": "cash_deposits_deposit_transaction_id_transactions_id_fk",
+          "tableFrom": "cash_deposits",
+          "tableTo": "transactions",
+          "columnsFrom": [
+            "deposit_transaction_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "cash_deposits_cash_transaction_id_transactions_id_fk": {
+          "name": "cash_deposits_cash_transaction_id_transactions_id_fk",
+          "tableFrom": "cash_deposits",
+          "tableTo": "transactions",
+          "columnsFrom": [
+            "cash_transaction_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "cash_deposits_deposit_transaction_id_cash_transaction_id_pk": {
+          "name": "cash_deposits_deposit_transaction_id_cash_transaction_id_pk",
+          "columns": [
+            "deposit_transaction_id",
+            "cash_transaction_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
     },
     "public.categories": {
       "name": "categories",
@@ -328,8 +693,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "per_member": {
-          "name": "per_member",
+        "kitty": {
+          "name": "kitty",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
@@ -357,7 +722,7 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.members": {
       "name": "members",
@@ -378,6 +743,12 @@
         "phone": {
           "name": "phone",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payer_id": {
+          "name": "payer_id",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
@@ -413,12 +784,112 @@
           "with": {}
         }
       },
+      "foreignKeys": {
+        "members_payer_id_payers_id_fk": {
+          "name": "members_payer_id_payers_id_fk",
+          "tableFrom": "members",
+          "tableTo": "payers",
+          "columnsFrom": [
+            "payer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.payees": {
+      "name": "payees",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "normalized_name": {
+          "name": "normalized_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel": {
+          "name": "channel",
+          "type": "channel",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "number_masked": {
+          "name": "number_masked",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "default_service": {
+          "name": "default_service",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "payees_identity_idx": {
+          "name": "payees_identity_idx",
+          "columns": [
+            {
+              "expression": "normalized_name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "channel",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "number_masked",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.payer_members": {
       "name": "payer_members",
@@ -438,7 +909,8 @@
         },
         "relationship": {
           "name": "relationship",
-          "type": "text",
+          "type": "relationship",
+          "typeSchema": "public",
           "primaryKey": false,
           "notNull": false
         },
@@ -497,7 +969,7 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.payers": {
       "name": "payers",
@@ -527,6 +999,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "''"
+        },
+        "type": {
+          "name": "type",
+          "type": "payer_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
         },
         "name_variants": {
           "name": "name_variants",
@@ -571,198 +1050,7 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.payments": {
-      "name": "payments",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "mpesa_receipt": {
-          "name": "mpesa_receipt",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "occurred_at": {
-          "name": "occurred_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "direction": {
-          "name": "direction",
-          "type": "direction",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount": {
-          "name": "amount",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sender_name": {
-          "name": "sender_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sender_phone_masked": {
-          "name": "sender_phone_masked",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "raw_details": {
-          "name": "raw_details",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "source": {
-          "name": "source",
-          "type": "payment_source",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "payment_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'unsorted'"
-        },
-        "payer_id": {
-          "name": "payer_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "sorted_at": {
-          "name": "sorted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "payments_status_idx": {
-          "name": "payments_status_idx",
-          "columns": [
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "occurred_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "payments_account_time_idx": {
-          "name": "payments_account_time_idx",
-          "columns": [
-            {
-              "expression": "account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "occurred_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "payments_account_id_accounts_id_fk": {
-          "name": "payments_account_id_accounts_id_fk",
-          "tableFrom": "payments",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "payments_payer_id_payers_id_fk": {
-          "name": "payments_payer_id_payers_id_fk",
-          "tableFrom": "payments",
-          "tableTo": "payers",
-          "columnsFrom": [
-            "payer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "payments_mpesa_receipt_unique": {
-          "name": "payments_mpesa_receipt_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "mpesa_receipt"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "payments_amount_positive": {
-          "name": "payments_amount_positive",
-          "value": "\"payments\".\"amount\" > 0"
-        }
-      },
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
     "public.statement_imports": {
       "name": "statement_imports",
@@ -780,6 +1068,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "file_name": {
+          "name": "file_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
         "period_start": {
           "name": "period_start",
           "type": "date",
@@ -789,12 +1083,6 @@
         "period_end": {
           "name": "period_end",
           "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "file_name": {
-          "name": "file_name",
-          "type": "text",
           "primaryKey": false,
           "notNull": true
         },
@@ -826,10 +1114,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
+      "isRLSEnabled": true
     },
-    "public.transfers": {
-      "name": "transfers",
+    "public.transactions": {
+      "name": "transactions",
       "schema": "",
       "columns": {
         "id": {
@@ -838,66 +1126,272 @@
           "primaryKey": true,
           "notNull": true
         },
-        "from_payment_id": {
-          "name": "from_payment_id",
+        "account_id": {
+          "name": "account_id",
           "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
-        "to_payment_id": {
-          "name": "to_payment_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fee_payment_id": {
-          "name": "fee_payment_id",
+        "import_id": {
+          "name": "import_id",
           "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
-        "fee": {
-          "name": "fee",
+        "mpesa_receipt": {
+          "name": "mpesa_receipt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "wallet": {
+          "name": "wallet",
+          "type": "wallet",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "occurred_at": {
+          "name": "occurred_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "direction": {
+          "name": "direction",
+          "type": "direction",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
           "type": "bigint",
           "primaryKey": false,
+          "notNull": true
+        },
+        "balance_after": {
+          "name": "balance_after",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "counterparty_name": {
+          "name": "counterparty_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "counterparty_phone_masked": {
+          "name": "counterparty_phone_masked",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "details_raw": {
+          "name": "details_raw",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "type": {
+          "name": "type",
+          "type": "transaction_type",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "channel": {
+          "name": "channel",
+          "type": "channel",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payer_id": {
+          "name": "payer_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payee_id": {
+          "name": "payee_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "parent_transaction_id": {
+          "name": "parent_transaction_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "transaction_status",
+          "typeSchema": "public",
+          "primaryKey": false,
           "notNull": true,
-          "default": 0
+          "default": "'unsorted'"
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sorted_at": {
+          "name": "sorted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "transactions_dedupe_idx": {
+          "name": "transactions_dedupe_idx",
+          "columns": [
+            {
+              "expression": "mpesa_receipt",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "amount",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "direction",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transactions_status_idx": {
+          "name": "transactions_status_idx",
+          "columns": [
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "occurred_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transactions_account_time_idx": {
+          "name": "transactions_account_time_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "occurred_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transactions_parent_idx": {
+          "name": "transactions_parent_idx",
+          "columns": [
+            {
+              "expression": "parent_transaction_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
-        "transfers_from_payment_id_payments_id_fk": {
-          "name": "transfers_from_payment_id_payments_id_fk",
-          "tableFrom": "transfers",
-          "tableTo": "payments",
+        "transactions_account_id_accounts_id_fk": {
+          "name": "transactions_account_id_accounts_id_fk",
+          "tableFrom": "transactions",
+          "tableTo": "accounts",
           "columnsFrom": [
-            "from_payment_id"
+            "account_id"
           ],
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "transfers_to_payment_id_payments_id_fk": {
-          "name": "transfers_to_payment_id_payments_id_fk",
-          "tableFrom": "transfers",
-          "tableTo": "payments",
+        "transactions_import_id_statement_imports_id_fk": {
+          "name": "transactions_import_id_statement_imports_id_fk",
+          "tableFrom": "transactions",
+          "tableTo": "statement_imports",
           "columnsFrom": [
-            "to_payment_id"
+            "import_id"
           ],
           "columnsTo": [
             "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "transfers_fee_payment_id_payments_id_fk": {
-          "name": "transfers_fee_payment_id_payments_id_fk",
-          "tableFrom": "transfers",
-          "tableTo": "payments",
+        "transactions_payer_id_payers_id_fk": {
+          "name": "transactions_payer_id_payers_id_fk",
+          "tableFrom": "transactions",
+          "tableTo": "payers",
           "columnsFrom": [
-            "fee_payment_id"
+            "payer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "transactions_payee_id_payees_id_fk": {
+          "name": "transactions_payee_id_payees_id_fk",
+          "tableFrom": "transactions",
+          "tableTo": "payees",
+          "columnsFrom": [
+            "payee_id"
           ],
           "columnsTo": [
             "id"
@@ -909,8 +1403,13 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
+      "checkConstraints": {
+        "transactions_amount_positive": {
+          "name": "transactions_amount_positive",
+          "value": "\"transactions\".\"amount\" > 0"
+        }
+      },
+      "isRLSEnabled": true
     }
   },
   "enums": {
@@ -918,9 +1417,17 @@
       "name": "account_type",
       "schema": "public",
       "values": [
-        "till",
         "phone",
-        "cash"
+        "cash",
+        "till"
+      ]
+    },
+    "public.activity_kind": {
+      "name": "activity_kind",
+      "schema": "public",
+      "values": [
+        "registration",
+        "activity"
       ]
     },
     "public.activity_status": {
@@ -940,6 +1447,17 @@
         "transfer"
       ]
     },
+    "public.channel": {
+      "name": "channel",
+      "schema": "public",
+      "values": [
+        "send_money",
+        "pochi",
+        "paybill",
+        "buy_goods",
+        "cash"
+      ]
+    },
     "public.direction": {
       "name": "direction",
       "schema": "public",
@@ -948,22 +1466,73 @@
         "out"
       ]
     },
-    "public.payment_source": {
-      "name": "payment_source",
+    "public.participant_status": {
+      "name": "participant_status",
       "schema": "public",
       "values": [
-        "daraja",
-        "statement",
-        "manual",
-        "seed"
+        "expected",
+        "confirmed",
+        "withdrawn"
       ]
     },
-    "public.payment_status": {
-      "name": "payment_status",
+    "public.payer_type": {
+      "name": "payer_type",
+      "schema": "public",
+      "values": [
+        "member",
+        "guardian",
+        "both"
+      ]
+    },
+    "public.relationship": {
+      "name": "relationship",
+      "schema": "public",
+      "values": [
+        "self",
+        "parent",
+        "guardian",
+        "sibling",
+        "other"
+      ]
+    },
+    "public.service_basis": {
+      "name": "service_basis",
+      "schema": "public",
+      "values": [
+        "per_member",
+        "total"
+      ]
+    },
+    "public.transaction_status": {
+      "name": "transaction_status",
       "schema": "public",
       "values": [
         "unsorted",
-        "sorted"
+        "sorted",
+        "not_group"
+      ]
+    },
+    "public.transaction_type": {
+      "name": "transaction_type",
+      "schema": "public",
+      "values": [
+        "payment_in",
+        "church_support",
+        "cost",
+        "fee",
+        "pochi_movement",
+        "fuliza",
+        "cash_deposit",
+        "other"
+      ]
+    },
+    "public.wallet": {
+      "name": "wallet",
+      "schema": "public",
+      "values": [
+        "mpesa",
+        "pochi",
+        "cash"
       ]
     }
   },

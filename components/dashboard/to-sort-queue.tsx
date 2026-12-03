@@ -16,7 +16,7 @@ export function ToSortQueue({ items }: { items: QueueItem[] }) {
           </span>
         </span>
       }
-      href="/collections"
+      href="/transactions"
     >
       {items.length === 0 ? (
         <p className="text-sm text-muted-foreground">All payments are sorted.</p>
@@ -25,7 +25,7 @@ export function ToSortQueue({ items }: { items: QueueItem[] }) {
           {items.map((item) => (
             <li key={item.id} className="snap-start">
               <Link
-                href={`/collections?payment=${item.id}`}
+                href={`/transactions?payment=${item.id}`}
                 className="flex w-[5.5rem] flex-col items-center gap-2 rounded-2xl p-2 text-center transition-colors hover:bg-accent focus-visible:bg-accent"
               >
                 <span className="grid size-14 place-items-center rounded-full bg-secondary text-base font-semibold ring-2 ring-primary/40">
@@ -43,7 +43,7 @@ export function ToSortQueue({ items }: { items: QueueItem[] }) {
         </ul>
       )}
       <Link
-        href="/collections"
+        href="/transactions"
         className="mt-auto inline-flex h-11 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
       >
         Sort payments

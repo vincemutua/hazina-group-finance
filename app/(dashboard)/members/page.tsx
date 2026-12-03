@@ -7,8 +7,8 @@ export default function Page() {
   return (
     <ComingSoon
       title="Members"
-      phase="Phase 2 · Data and sorting"
-      description="Members are built up one payment at a time from the To sort inbox, with their linked payers (parents, guardians, relatives)."
+      phase="Phase 3 · Manual entry"
+      description="Add members and link the payers who pay for them (themselves, parents, guardians, siblings)."
     />
   );
 }

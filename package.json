@@ -11,9 +11,9 @@
     "db:migrate": "tsx db/migrate.mts",
     "db:studio": "drizzle-kit studio",
     "typecheck": "tsc --noEmit",
-    "db:seed": "tsx db/seed.mts",
-    "db:setup": "npm run db:migrate && npm run db:seed",
-    "db:reset": "tsx db/reset.mts && npm run db:setup"
+    "db:setup": "npm run db:migrate && npm run seed",
+    "db:reset": "tsx db/reset.mts && npm run db:setup",
+    "seed": "tsx db/seed/index.mts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

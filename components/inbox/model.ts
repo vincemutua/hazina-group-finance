@@ -2,10 +2,11 @@
 // filling amounts sensibly, and checking the form before it can be confirmed.
 
 import type { InboxData, InboxPayment } from "@/lib/data/inbox-core";
-import type { SortInput } from "@/lib/inbox/sort-core";
+import type { SortInput } from "@/lib/inbox/actions";
+import type { KittyIncome } from "@/lib/services/payments";
 import { splitEvenly, type Plan, type PlanLine } from "@/lib/matching/suggest";
 
-/** "a:<activityId>" for an activity, "c:<slug>" for a category. */
+/** "a:<activityId>" for an activity (or registration), "c:<slug>" for a kitty category (donation…). */
 export type Purpose = string;
 
 export type Line = {
@@ -16,8 +17,9 @@ export type Line = {
   amount: number; // cents
 };
 
-const PER_MEMBER = new Set(["c:registration", "c:contribution"]);
-export const needsMember = (p: Purpose) => p.startsWith("a:") || PER_MEMBER.has(p);
+/** Every activity payment is for a member; kitty money (a donation) may have none. */
+export const needsMember = (p: Purpose) => p.startsWith("a:");
+export const isKitty = (p: Purpose) => p.startsWith("c:");
 
 let seq = 0;
 export const lineKey = () => `l${++seq}`;
@@ -74,7 +76,7 @@ export function initialLines(payment: InboxPayment, payerKey: string, linked: nu
 export type Check = { ok: true } | { ok: false; reason: string };
 
 export function checkForm(lines: Line[], total: number): Check {
-  if (!lines.length) return { ok: false, reason: "Pick who it's for, or choose Donation" };
+  if (!lines.length) return { ok: false, reason: "Pick who it's for, or choose the kitty" };
   if (lines.some((l) => !l.purpose)) return { ok: false, reason: "Pick what it's for" };
   if (lines.some((l) => needsMember(l.purpose) && !l.memberId && !l.newMemberName))
     return { ok: false, reason: "Pick a member for each line" };
@@ -84,15 +86,15 @@ export function checkForm(lines: Line[], total: number): Check {
   return { ok: true };
 }
 
-export function toInput(paymentId: number, payerId: number | null, lines: Line[]): SortInput {
+export function toInput(transactionId: number, payerId: number | null, lines: Line[]): SortInput {
   return {
-    paymentId,
+    transactionId,
     payerId,
     lines: lines.map((l) => ({
       memberId: l.memberId,
       newMemberName: l.memberId ? null : l.newMemberName,
-      activityId: l.purpose.startsWith("a:") ? Number(l.purpose.slice(2)) : null,
-      category: (l.purpose.startsWith("a:") ? "activity" : l.purpose.slice(2)) as SortInput["lines"][number]["category"],
+      activityId: needsMember(l.purpose) ? Number(l.purpose.slice(2)) : null,
+      kittyCategory: isKitty(l.purpose) ? (l.purpose.slice(2) as KittyIncome) : null,
       amount: l.amount,
     })),
   };
