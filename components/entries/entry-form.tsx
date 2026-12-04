@@ -3,11 +3,12 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowDownLeft, ArrowUpRight, ClipboardPaste, LoaderCircle, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { ArrowDownLeft, ArrowUpRight, Check, ClipboardPaste, LoaderCircle, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatKsh } from "@/lib/format";
-import { parseMpesaSms, type ParsedSms } from "@/lib/mpesa/sms";
-import { addExpense, addPayment } from "@/lib/entries/actions";
+import { parseMessages, SMS_KIND_LABEL, type ParsedSms, type SmsKind } from "@/lib/sms/parse";
+import { addExpense, addPayment, checkReceipts } from "@/lib/entries/actions";
 import type { EntryOptions } from "@/lib/data/entries";
 import type { Channel, KittyExpense } from "@/lib/services/expenses";
 import type { PaymentSource } from "@/lib/services/payments";
@@ -28,15 +29,23 @@ const CHANNELS: { value: Channel; label: string; numberLabel: string }[] = [
   { value: "cash", label: "Cash", numberLabel: "Phone" },
 ];
 
-const FIELD_LABELS: Record<keyof ParsedSms, string> = {
-  receipt: "receipt",
-  direction: "money in or out",
-  amount: "amount",
-  party: "name",
-  phone: "phone",
-  occurredAt: "date and time",
-  fee: "charge",
-};
+/** The fields a pasted SMS can fill, in the words shown to the treasurer. */
+const FIELD_LABELS: [keyof ParsedSms, string][] = [
+  ["kind", "type"],
+  ["receipt", "receipt"],
+  ["amount", "amount"],
+  ["party", "name"],
+  ["phone", "phone"],
+  ["occurredAt", "date and time"],
+  ["fee", "charge"],
+];
+
+/** Which way money went out, from the SMS type. */
+const CHANNEL_OF: Partial<Record<SmsKind, Channel>> = { send_money: "send_money", pochi: "pochi", paybill: "paybill", buy_goods: "buy_goods" };
+
+/** The cash deposit form, pre-filled from a deposit SMS. */
+const depositHref = (p: ParsedSms) =>
+  `/transactions/deposit?${new URLSearchParams({ ...(p.receipt && { receipt: p.receipt }), ...(p.amount && { amount: String(p.amount) }), ...(p.occurredAt && { at: p.occurredAt }), ...(p.balance != null && { balance: String(p.balance) }) })}`;
 
 const toCents = (ksh: string) => Math.round(Number(ksh.replace(/[^\d.]/g, "") || 0) * 100);
 const toKsh = (cents: number) => String(cents / 100);
@@ -47,6 +56,12 @@ export function EntryForm({ options, now }: { options: EntryOptions; now: string
 
   const [sms, setSms] = useState("");
   const [filled, setFilled] = useState<string[]>([]);
+  // Several messages pasted at once (§10.1a): a review list, worked through one by one.
+  const [items, setItems] = useState<ParsedSms[]>([]);
+  const [current, setCurrent] = useState(-1);
+  const [saved, setSaved] = useState<number[]>([]);
+  const [recorded, setRecorded] = useState<string[]>([]);
+  const [balanceAfter, setBalanceAfter] = useState<number | null>(null);
   const [direction, setDirection] = useState<Direction>("in");
   const [source, setSource] = useState<PaymentSource>("mpesa");
   const [channel, setChannel] = useState<Channel>("send_money");
@@ -68,30 +83,61 @@ export function EntryForm({ options, now }: { options: EntryOptions; now: string
   const church = direction === "in" && source === "bank";
   const activity = target.startsWith("a:") ? options.activities.find((a) => a.id === Number(target.slice(2))) : undefined;
 
-  const readSms = (text: string) => {
-    setSms(text);
-    const p = parseMpesaSms(text);
-    const got = (Object.keys(p) as (keyof ParsedSms)[]).filter((k) => p[k] !== undefined);
-    setFilled(got.map((k) => FIELD_LABELS[k]));
-    if (!got.length) return;
+  /** Fill the form from one parsed message. */
+  const apply = (p: ParsedSms, index: number) => {
+    setCurrent(index);
+    clearFields();
+    if (p.kind === "unknown") {
+      setFilled([]);
+      // Not recognised: fall back to the manual form, keeping the text (§10.1a).
+      setNote(p.text.slice(0, 500));
+      if (p.amount) setAmount(toKsh(p.amount));
+      return;
+    }
+    setFilled(FIELD_LABELS.filter(([k]) => p[k] !== undefined).map(([, label]) => label));
     if (p.direction) setDirection(p.direction);
-    if (p.direction !== "out" && source === "cash") setSource("mpesa");
-    if (p.direction === "out" && channel === "cash") setChannel("send_money");
+    if (p.direction === "in") setSource(p.kind === "bank_transfer" ? "bank" : "mpesa");
+    const ch = CHANNEL_OF[p.kind];
+    if (p.direction === "out" && ch) setChannel(ch);
     if (p.receipt) setReceipt(p.receipt);
     if (p.amount) setAmount(toKsh(p.amount));
     if (p.party) setParty(p.party);
     if (p.phone) setPhone(p.phone);
+    if (p.account) setNote(`Account ${p.account}`);
     if (p.occurredAt) {
       setDate(p.occurredAt.slice(0, 10));
       setTime(p.occurredAt.slice(11, 16));
     }
     if (p.fee !== undefined) setFee(p.fee ? toKsh(p.fee) : "");
-    setError(null);
+    setBalanceAfter(p.balance ?? null);
   };
 
-  const reset = () => {
-    setSms("");
-    setFilled([]);
+  const readSms = (text: string) => {
+    setSms(text);
+    const list = parseMessages(text);
+    setItems(list);
+    setSaved([]);
+    setRecorded([]);
+    setError(null);
+    if (!list.length) {
+      setCurrent(-1);
+      setFilled([]);
+      return;
+    }
+    const first = list.findIndex((p) => p.kind !== "deposit");
+    if (first >= 0) apply(list[first]!, first);
+    const receipts = list.flatMap((p) => (p.receipt ? [p.receipt] : []));
+    if (receipts.length) void checkReceipts(receipts).then(setRecorded, () => undefined);
+  };
+
+  /** After saving one message from a multi-paste, move to the next one still to do. */
+  const nextItem = (done: number[]) => {
+    const i = items.findIndex((p, j) => !done.includes(j) && p.kind !== "deposit" && !(p.receipt && recorded.includes(p.receipt)));
+    if (i >= 0) apply(items[i]!, i);
+    else reset();
+  };
+
+  const clearFields = () => {
     setAmount("");
     setReceipt("");
     setParty("");
@@ -101,7 +147,26 @@ export function EntryForm({ options, now }: { options: EntryOptions; now: string
     setKittyCategory("");
     setFee("");
     setNote("");
+    setBalanceAfter(null);
     setError(null);
+  };
+
+  const reset = () => {
+    clearFields();
+    setSms("");
+    setFilled([]);
+    setItems([]);
+    setCurrent(-1);
+    setSaved([]);
+  };
+
+  const multi = items.length > 1;
+  /** In a multi-paste, mark this message done and go on; otherwise start afresh. */
+  const afterSave = () => {
+    if (!multi) return reset();
+    const done = [...saved, current];
+    setSaved(done);
+    nextItem(done);
   };
 
   const submit = (e: React.FormEvent) => {
@@ -126,11 +191,17 @@ export function EntryForm({ options, now }: { options: EntryOptions; now: string
           amount: toCents(amount),
           note: note || null,
           forActivityId: church && activity ? activity.id : null,
+          fromSms: filled.length > 0,
+          balanceAfter,
         });
         if (!result.ok) return fail(result);
         if (result.sorted) {
           toast.success(`Church support saved · ${formatKsh(toCents(amount), { decimals: false })}`);
-          reset();
+          afterSave();
+        } else if (multi) {
+          // Keep working through the paste; the payment waits in To sort.
+          toast.success(`Saved · ${formatKsh(toCents(amount), { decimals: false })} from ${party} is waiting in To sort.`);
+          afterSave();
         } else {
           toast.success("Saved. Now pick who it's for.");
           router.push(`/transactions?payment=${result.transactionId}`);
@@ -149,10 +220,12 @@ export function EntryForm({ options, now }: { options: EntryOptions; now: string
         activityId: activity?.id ?? null,
         serviceId: activity && serviceId ? Number(serviceId) : null,
         kittyCategory: target === "kitty" && kittyCategory ? kittyCategory : null,
+        fromSms: filled.length > 0,
+        balanceAfter,
       });
       if (!result.ok) return fail(result);
       toast.success(`Expense saved · ${formatKsh(toCents(amount), { decimals: false })} to ${party}`);
-      reset();
+      afterSave();
     });
   };
 
@@ -209,10 +282,10 @@ export function EntryForm({ options, now }: { options: EntryOptions; now: string
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-(--space-grid)" noValidate>
-      {/* Paste the SMS */}
+      {/* Paste the SMS (§10.1a): one message fills the form; several make a review list. */}
       <section className="flex flex-col gap-2.5 rounded-(--radius-card) bg-card p-(--space-card) ring-1 ring-border">
         <label htmlFor="sms" className="flex items-center gap-2 text-sm font-medium">
-          <ClipboardPaste className="size-4 text-muted-foreground" /> Paste the M-PESA message <span className="font-normal text-muted-foreground">(optional)</span>
+          <ClipboardPaste className="size-4 text-muted-foreground" /> Paste M-PESA messages <span className="font-normal text-muted-foreground">(one or several)</span>
         </label>
         <textarea
           id="sms"
@@ -222,11 +295,38 @@ export function EntryForm({ options, now }: { options: EntryOptions; now: string
           placeholder="TLC4H2X9QZ Confirmed. You have received Ksh1,000.00 from …"
           className="w-full resize-y rounded-(--radius-inner) bg-transparent p-3.5 text-base ring-1 ring-border outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring md:text-sm"
         />
-        {sms.trim() && (
-          <p className="flex items-start gap-1.5 text-sm text-muted-foreground" aria-live="polite">
-            <Sparkles className="mt-0.5 size-3.5 shrink-0" />
-            {filled.length ? `Filled in the ${filled.join(", ")}. Check them below.` : "Couldn't read this message. Fill in the details below."}
-          </p>
+        {!multi && items[0] && <SingleStatus p={items[0]} filled={filled} recorded={!!items[0].receipt && recorded.includes(items[0].receipt)} />}
+        {multi && (
+          <ul aria-label="Pasted messages" className="flex flex-col gap-px overflow-hidden rounded-(--radius-inner) bg-border ring-1 ring-border">
+            {items.map((p, i) => {
+              const isDone = saved.includes(i);
+              const isRecorded = !!p.receipt && recorded.includes(p.receipt) && !isDone;
+              const status = isDone ? "Saved" : isRecorded ? "Already recorded" : p.kind === "deposit" ? "Use Cash deposit" : p.kind === "unknown" ? "Not recognised" : i === current ? "Filling in below" : "To do";
+              return (
+                <li key={i} className={cn("flex items-center gap-3 bg-card px-3.5 py-2.5", i === current && "bg-primary/10")}>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">
+                      {SMS_KIND_LABEL[p.kind]}
+                      {p.amount ? ` · ${formatKsh(p.amount, { decimals: false })}` : ""}
+                      {p.party ? ` · ${p.party}` : ""}
+                    </span>
+                    <span className="block truncate text-xs text-muted-foreground">{[p.receipt, p.occurredAt?.replace("T", " ")].filter(Boolean).join(" · ") || p.text.slice(0, 60)}</span>
+                  </span>
+                  {isDone ? (
+                    <span className="flex shrink-0 items-center gap-1 text-xs text-success"><Check className="size-3.5" /> {status}</span>
+                  ) : p.kind === "deposit" && !isRecorded ? (
+                    <Link href={depositHref(p)} className="shrink-0 text-xs font-medium text-primary underline-offset-4 hover:underline">{status}</Link>
+                  ) : i === current ? (
+                    <span className="shrink-0 text-xs font-medium text-primary">{status}</span>
+                  ) : (
+                    <button type="button" onClick={() => apply(p, i)} className={cn("shrink-0 text-xs underline-offset-4 hover:underline", isRecorded ? "text-destructive" : "text-muted-foreground")}>
+                      {status}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         )}
       </section>
 
@@ -295,9 +395,10 @@ export function EntryForm({ options, now }: { options: EntryOptions; now: string
         <div className="grid gap-4 sm:grid-cols-2">
           {!isCash && (
             <div className="flex flex-col gap-2 sm:col-span-2">
-              <label htmlFor="receipt" className="text-sm font-medium">M-PESA receipt <span className="font-normal text-muted-foreground">(recommended)</span></label>
+              <label htmlFor="receipt" className="text-sm font-medium">M-PESA receipt</label>
               <input
                 id="receipt"
+                required
                 value={receipt}
                 onChange={(e) => setReceipt(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10))}
                 placeholder="TLC4H2X9QZ"
@@ -307,7 +408,7 @@ export function EntryForm({ options, now }: { options: EntryOptions; now: string
                 aria-invalid={error?.field === "receipt" || undefined}
                 className={cn(inputClass, "font-mono tracking-wider")}
               />
-              {fieldError("receipt") ?? <p className="text-xs text-muted-foreground">Lets a statement imported later recognise this entry, so nothing is counted twice.</p>}
+              {fieldError("receipt") ?? <p className="text-xs text-muted-foreground">Required for M-PESA. It stops the same transaction being recorded twice.</p>}
             </div>
           )}
           <div className="flex flex-col gap-2">
@@ -382,5 +483,27 @@ export function EntryForm({ options, now }: { options: EntryOptions; now: string
         )}
       </section>
     </form>
+  );
+}
+
+/** What one pasted message gave: the fields filled, or why it couldn't be used here. */
+function SingleStatus({ p, filled, recorded }: { p: ParsedSms; filled: string[]; recorded: boolean }) {
+  const line = "flex items-start gap-1.5 text-sm";
+  if (recorded) return <p role="alert" className={cn(line, "text-destructive")}>Receipt {p.receipt} is already recorded in Hazina. Check before saving it again.</p>;
+  if (p.kind === "deposit")
+    return (
+      <p className={cn(line, "text-muted-foreground")}>
+        <Sparkles className="mt-0.5 size-3.5 shrink-0" />
+        <span>
+          This is a cash deposit ({formatKsh(p.amount ?? 0, { decimals: false })}).{" "}
+          <Link href={depositHref(p)} className="font-medium text-primary underline-offset-4 hover:underline">Record it under Cash deposit</Link>, where you pick the cash it covers.
+        </span>
+      </p>
+    );
+  return (
+    <p className={cn(line, "text-muted-foreground")} aria-live="polite">
+      <Sparkles className="mt-0.5 size-3.5 shrink-0" />
+      {p.kind === "unknown" ? "Couldn't read this message. Fill in the details below; the text is kept in the note." : `${SMS_KIND_LABEL[p.kind]}: filled in the ${filled.join(", ")}. Check them below.`}
+    </p>
   );
 }

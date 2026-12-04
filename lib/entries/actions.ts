@@ -9,6 +9,7 @@ import { requireUser } from "@/lib/auth/session";
 import { recordCashDeposit, recordExpense, type Channel, type KittyExpense } from "@/lib/services/expenses";
 import { recordPayment, type PaymentSource } from "@/lib/services/payments";
 import { attempt, type Result } from "@/lib/services/result";
+import { recordedReceipts } from "@/lib/repositories/transactions";
 
 /** "YYYY-MM-DDTHH:mm" in East Africa Time -> Date. */
 const fromEat = (local: string) => new Date(`${local}:00+03:00`);
@@ -23,6 +24,10 @@ export type PaymentEntry = {
   note: string | null;
   /** Church support only: an activity id, or null for the kitty. */
   forActivityId: number | null;
+  /** True when the fields were filled from a pasted M-PESA SMS. */
+  fromSms?: boolean;
+  /** "New M-PESA balance is …" from the SMS (cents). */
+  balanceAfter?: number | null;
 };
 
 /** M-PESA and cash payments wait in To sort; church support is allocated straight away. */
@@ -39,6 +44,8 @@ export async function addPayment(input: PaymentEntry): Promise<Result<{ transact
       phone: input.phone,
       amount: input.amount,
       note: input.note,
+      entrySource: input.fromSms ? "sms_paste" : "manual",
+      balanceAfter: input.balanceAfter ?? null,
       lines: church
         ? [input.forActivityId ? { activityId: input.forActivityId, amount: input.amount } : { kittyCategory: "church-support", amount: input.amount }]
         : undefined,
@@ -62,6 +69,8 @@ export type ExpenseEntry = {
   activityId: number | null;
   serviceId: number | null;
   kittyCategory: KittyExpense | null;
+  fromSms?: boolean;
+  balanceAfter?: number | null;
 };
 
 export async function addExpense(input: ExpenseEntry): Promise<Result<{ transactionId: number }>> {
@@ -76,6 +85,8 @@ export async function addExpense(input: ExpenseEntry): Promise<Result<{ transact
     amount: input.amount,
     fee: input.fee,
     note: input.note,
+    entrySource: input.fromSms ? ("sms_paste" as const) : ("manual" as const),
+    balanceAfter: input.balanceAfter ?? null,
   };
   const result = await attempt("addExpense", async () => {
     const r = input.activityId
@@ -93,6 +104,8 @@ export type DepositEntry = {
   amount: number; // cents
   cashTransactionIds: number[];
   note: string | null;
+  fromSms?: boolean;
+  balanceAfter?: number | null;
 };
 
 /** Cash taken to the group line: a transfer from cash on hand to the wallet, never income. */
@@ -106,9 +119,18 @@ export async function addCashDeposit(input: DepositEntry): Promise<Result<{ depo
       amount: input.amount,
       cashTransactionIds: input.cashTransactionIds,
       note: input.note,
+      entrySource: input.fromSms ? "sms_paste" : "manual",
+      balanceAfter: input.balanceAfter ?? null,
     });
     return { depositTransactionId: r.depositTransactionId, difference: r.difference };
   });
   if (result.ok) refresh();
   return result;
+}
+
+/** Of the receipts in a paste, those already in Hazina, so the review list can say so up front. */
+export async function checkReceipts(receipts: string[]): Promise<string[]> {
+  await requireUser();
+  const clean = [...new Set(receipts.map((r) => r.trim().toUpperCase()).filter((r) => /^[A-Z0-9]{10}$/.test(r)))].slice(0, 50);
+  return recordedReceipts(await getDb(), clean);
 }

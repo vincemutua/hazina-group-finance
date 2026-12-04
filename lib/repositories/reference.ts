@@ -39,7 +39,7 @@ export async function setMeta(db: Db, key: string, value: string) {
  */
 export async function clearRecords(db: Db) {
   await db.execute(sql`
-    TRUNCATE cash_deposits, allocations, transactions, statement_imports, activity_participants,
+    TRUNCATE balance_checks, cash_deposits, allocations, transactions, statement_imports, activity_participants,
              activity_services, activities, payer_members, members, payers, payees, app_meta
     RESTART IDENTITY CASCADE`);
   await db.update(accounts).set({ openingBalance: 0, openingDate: null });

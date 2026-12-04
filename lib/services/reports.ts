@@ -12,6 +12,7 @@ import * as rep from "@/lib/repositories/reports";
 import { accountBalances, unsortedOutTotal } from "@/lib/repositories/transactions";
 import { eatDate, eatMidnight, monthStart } from "@/lib/data/time";
 import { activityStatus } from "./activities";
+import { monthBalance } from "./balance";
 import { getKitty, kittyHistory } from "./kitty";
 import { ServiceError } from "./result";
 
@@ -201,6 +202,8 @@ export async function monthlyReport(db: Db, month: string, now = new Date()) {
     closing,
     ...money,
     difference,
+    // §10.1c: the real M-PESA balance (and cash count) typed in this month, against Hazina's.
+    balance: await monthBalance(db, { from, to }),
     kitty: { opening: opening.kitty, closing: closing.kitty, moves: kittyMoves, advancesChange, unsortedOutChange },
     activities,
     attention: {

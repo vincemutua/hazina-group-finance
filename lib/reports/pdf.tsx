@@ -2,7 +2,7 @@ import "server-only";
 import { Document, Font, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { formatCalendarDay, formatDateTimeEAT, formatKsh, formatMonth } from "@/lib/format";
 import type { ActivityReport, HandoverReport, MonthlyReport } from "@/lib/services/reports";
-import { PHASE_LABEL, STANDING_LABEL, costPurpose } from "./words";
+import { PHASE_LABEL, STANDING_LABEL, balanceWords, costPurpose } from "./words";
 
 // PDF versions of the reports (requirements §11 phase 5), A4, built from the same report data
 // as the screens. The standard PDF fonts only cover Western European characters, so money
@@ -134,6 +134,26 @@ export function MonthlyPdf({ r }: { r: MonthlyReport }) {
           {r.transfersIn !== r.transfersOut && <Line label="Other movements" value={signed(r.transfersIn - r.transfersOut)} />}
           <Line label={r.current ? "Now" : `At the end (${day(r.lastDay)})`} value={ksh(r.closing.total)} total />
           {check(r.difference, "Checked: start + in - out = end.", "The month doesn't balance")}
+        </Box>
+        <Box title="Balance check">
+          {(() => {
+            const w = balanceWords(r.balance.wallet, "wallet");
+            const c = r.balance.cash ? balanceWords(r.balance.cash, "cash") : null;
+            const problem = r.balance.wallet?.status === "difference" ? r.balance.wallet : r.balance.cash?.status === "difference" ? r.balance.cash : null;
+            return (
+              <>
+                <Line label={w.label} value={w.value} />
+                {c && <Line label={c.label} value={c.value} />}
+                {!r.balance.wallet ? (
+                  <Text style={s.note}>The real M-PESA balance wasn&apos;t checked this month.</Text>
+                ) : problem ? (
+                  <Text style={s.warn}>{problem.message}</Text>
+                ) : (
+                  <Text style={s.note}>Balanced: the real balance matches Hazina.</Text>
+                )}
+              </>
+            );
+          })()}
         </Box>
         <Box title={r.current ? "Where it is now" : "Where it was at the end"}>
           <Line label="Group wallet" value={ksh(r.closing.wallet)} />

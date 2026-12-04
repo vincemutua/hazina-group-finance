@@ -30,6 +30,7 @@ const RECORD_TABLES: PgTable[] = [
   transactions,
   allocations,
   schema.cashDeposits,
+  schema.balanceChecks,
   schema.appMeta,
 ];
 
@@ -98,7 +99,7 @@ export async function copyDemoSnapshot(db: Db, snap: DemoSnapshot) {
 
   for (const t of RECORD_TABLES) {
     let rows = snap.rows.get(t) ?? [];
-    if (t === transactions || t === statementImports) rows = rows.map((r) => ({ ...r, accountId: accountId(r.accountId) }));
+    if (t === transactions || t === statementImports || t === schema.balanceChecks) rows = rows.map((r) => ({ ...r, accountId: accountId(r.accountId) }));
     if (t === allocations) rows = rows.map((r) => ({ ...r, categoryId: categoryId(r.categoryId) }));
     for (let i = 0; i < rows.length; i += 500) await db.insert(t).values(rows.slice(i, i + 500) as never);
   }
