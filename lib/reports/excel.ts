@@ -2,7 +2,7 @@ import "server-only";
 import ExcelJS from "exceljs";
 import { formatMonth } from "@/lib/format";
 import type { ActivityReport, HandoverReport, MonthlyReport } from "@/lib/services/reports";
-import { PHASE_LABEL, STANDING_LABEL, costPurpose } from "./words";
+import { PHASE_LABEL, STANDING_LABEL, balanceWords, costPurpose } from "./words";
 
 // Excel versions of the reports: one sheet per part, money as real numbers in shillings
 // (formatted #,##0.00) so the treasurer can sum, filter and sort. Dates are real dates in
@@ -66,6 +66,13 @@ export async function monthlyWorkbook(r: MonthlyReport) {
         ...(r.transfersIn !== r.transfersOut ? [["Other movements", r.transfersIn - r.transfersOut] as [string, number]] : []),
         [r.current ? "Now" : "At the end", r.closing.total],
         ["Check (start + in - out = end)", r.difference === 0 ? "OK" : `Off by ${(r.difference / 100).toFixed(2)}`],
+      ],
+    },
+    {
+      heading: "Balance check",
+      rows: [
+        ...[balanceWords(r.balance.wallet, "wallet"), ...(r.balance.cash ? [balanceWords(r.balance.cash, "cash")] : [])].map((b) => [b.label, b.value] as [string, string]),
+        ["Result", !r.balance.wallet ? "Not checked this month" : r.balance.balanced ? "Balanced" : "Difference to find"],
       ],
     },
     {

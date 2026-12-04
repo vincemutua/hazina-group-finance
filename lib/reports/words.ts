@@ -10,3 +10,19 @@ export function costPurpose(c: { categorySlug: string; member: string | null; se
   if (c.categorySlug === "refund") return `Refund${c.member ? ` to ${c.member}` : ""}`;
   return c.service ?? c.note ?? c.category;
 }
+
+/** One balance check in words (§10.1c), for the report screen, PDF and Excel alike. */
+export function balanceWords(c: { account: string; checkedAt: Date; actualBalance: number; difference: number; status: string; note: string | null } | null, account: "wallet" | "cash") {
+  const what = account === "wallet" ? "M-PESA balance" : "Cash count";
+  if (!c) return { label: what, value: "Not checked this month", ok: account === "cash" };
+  const when = new Intl.DateTimeFormat("en-KE", { timeZone: "Africa/Nairobi", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(c.checkedAt);
+  const ksh = (cents: number) => `Ksh ${(cents / 100).toLocaleString("en-KE", { maximumFractionDigits: 2 })}`;
+  const gap = ksh(Math.abs(c.difference));
+  const value =
+    c.status === "balanced"
+      ? `${ksh(c.actualBalance)} · Balanced`
+      : c.status === "explained"
+        ? `${ksh(c.actualBalance)} · ${gap} ${c.difference < 0 ? "short" : "over"}, explained${c.note ? `: ${c.note}` : ""}`
+        : `${ksh(c.actualBalance)} · ${gap} ${c.difference < 0 ? "short" : "over"}`;
+  return { label: `${what} (${when})`, value, ok: c.status !== "difference" };
+}

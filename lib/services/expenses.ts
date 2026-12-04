@@ -12,7 +12,7 @@ import * as people from "@/lib/repositories/people";
 import { accountBySlug, categoryMap } from "@/lib/repositories/reference";
 import * as txs from "@/lib/repositories/transactions";
 import { maskPhone, normalizeName } from "@/lib/names";
-import { cleanReceipt, requireAmount, requireNotFuture, ServiceError } from "./result";
+import { alreadyRecorded, requireAmount, requireNotFuture, requireReceipt, ServiceError, type EntrySource } from "./result";
 
 export type Channel = "send_money" | "pochi" | "paybill" | "buy_goods" | "cash";
 
@@ -31,6 +31,10 @@ export type RecordExpenseInput = {
   /** M-PESA charge, recorded as its own fee transaction. */
   fee?: number | null;
   note?: string | null;
+  /** How it was entered: typed (default), pasted SMS, or a spreadsheet backfill. */
+  entrySource?: EntrySource;
+  /** "New M-PESA balance is …" from the pasted SMS, kept for the balance check. */
+  balanceAfter?: number | null;
 } & (
   | { activityId: number; serviceId?: number | null; kittyCategory?: never; refundMemberId?: never }
   | { activityId: number; refundMemberId: number; serviceId?: never; kittyCategory?: never }
@@ -41,7 +45,7 @@ export async function recordExpense(db: Db, input: RecordExpenseInput, now = new
   requireAmount(input.amount);
   requireNotFuture(input.occurredAt, now);
   const cash = input.channel === "cash";
-  const receipt = cash ? null : cleanReceipt(input.receipt);
+  const receipt = cash ? null : requireReceipt(input.receipt);
   const payeeName = input.payeeName.trim().replace(/\s+/g, " ");
   if (payeeName.length < 2) throw new ServiceError("Enter who was paid.", "payeeName");
   if (input.fee) {
@@ -74,8 +78,8 @@ export async function recordExpense(db: Db, input: RecordExpenseInput, now = new
       if (input.refundMemberId && !(await people.membersByIds(tx, [input.refundMemberId])).length)
         throw new ServiceError("That member no longer exists.", "refundMemberId");
     }
-    if (receipt && (await txs.findDuplicate(tx, receipt, "cost", input.amount, "out")))
-      throw new ServiceError(`Receipt ${receipt} for this amount is already recorded.`, "receipt");
+    const dupe = receipt ? await txs.findDuplicate(tx, receipt, "cost", input.amount, "out") : null;
+    if (receipt && dupe) throw alreadyRecorded(receipt, dupe);
 
     const payee = await people.findOrInsertPayee(tx, {
       displayName: payeeName.toUpperCase(),
@@ -86,6 +90,8 @@ export async function recordExpense(db: Db, input: RecordExpenseInput, now = new
     if (serviceName && payee.defaultService !== serviceName) await people.setPayeeService(tx, payee.id, serviceName);
 
     const t = await txs.insertTransaction(tx, {
+      source: input.entrySource ?? "manual",
+      balanceAfter: cash ? null : (input.balanceAfter ?? null),
       accountId: account.id,
       mpesaReceipt: receipt,
       wallet: cash ? "cash" : "mpesa",
@@ -115,6 +121,7 @@ export async function recordExpense(db: Db, input: RecordExpenseInput, now = new
     let feeTransactionId: number | null = null;
     if (input.fee) {
       const f = await txs.insertTransaction(tx, {
+      source: input.entrySource ?? "manual",
         accountId: account.id,
         mpesaReceipt: receipt,
         wallet: "mpesa",
@@ -148,12 +155,12 @@ function maskNumber(raw: string) {
  */
 export async function recordCashDeposit(
   db: Db,
-  input: { occurredAt: Date; receipt?: string | null; amount: number; cashTransactionIds: number[]; note?: string | null },
+  input: { occurredAt: Date; receipt?: string | null; amount: number; cashTransactionIds: number[]; note?: string | null; entrySource?: EntrySource; balanceAfter?: number | null },
   now = new Date(),
 ) {
   requireAmount(input.amount);
   requireNotFuture(input.occurredAt, now);
-  const receipt = cleanReceipt(input.receipt);
+  const receipt = requireReceipt(input.receipt);
   const ids = [...new Set(input.cashTransactionIds)];
   if (!ids.length) throw new ServiceError("Pick the cash entries this deposit covers.", "cashTransactionIds");
 
@@ -166,11 +173,12 @@ export async function recordCashDeposit(
       throw new ServiceError("Only cash received can be deposited.");
     const done = await txs.alreadyDeposited(tx, ids);
     if (done.length) throw new ServiceError("Some of these cash entries were already deposited.");
-    if (receipt && (await txs.findDuplicate(tx, receipt, "cash_deposit", input.amount, "in")))
-      throw new ServiceError(`Receipt ${receipt} for this amount is already recorded.`, "receipt");
+    const dupe = await txs.findDuplicate(tx, receipt, "cash_deposit", input.amount, "in");
+    if (dupe) throw alreadyRecorded(receipt, dupe);
     const categoryId = cats.get("cash-deposit")!.id;
 
     const out = await txs.insertTransaction(tx, {
+      source: input.entrySource ?? "manual",
       accountId: cashAccount.id,
       wallet: "cash",
       occurredAt: input.occurredAt,
@@ -184,6 +192,8 @@ export async function recordCashDeposit(
       note: "Cash deposited to the group wallet",
     });
     const into = await txs.insertTransaction(tx, {
+      source: input.entrySource ?? "manual",
+      balanceAfter: input.balanceAfter ?? null,
       accountId: walletAccount.id,
       mpesaReceipt: receipt,
       wallet: "mpesa",

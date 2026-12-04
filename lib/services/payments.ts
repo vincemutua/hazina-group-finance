@@ -15,7 +15,7 @@ import * as txs from "@/lib/repositories/transactions";
 import { eatDate } from "@/lib/data/time";
 import { compareNames, maskPhone, normalizeName, titleCase } from "@/lib/names";
 import { refreshPayerType } from "./people";
-import { cleanReceipt, requireAmount, requireNotFuture, ServiceError } from "./result";
+import { alreadyRecorded, requireAmount, requireNotFuture, requireReceipt, ServiceError, type EntrySource } from "./result";
 
 export type PaymentSource = "mpesa" | "cash" | "bank";
 
@@ -46,6 +46,10 @@ export type RecordPaymentInput = {
   payerId?: number | null;
   /** Allocate now. Without lines an M-PESA or cash payment waits in To sort. */
   lines?: PaymentLine[];
+  /** How it was entered: typed (default), pasted SMS, or a spreadsheet backfill. */
+  entrySource?: EntrySource;
+  /** "New M-PESA balance is …" from the pasted SMS, kept for the balance check. */
+  balanceAfter?: number | null;
 };
 
 const SAME_NAME = 0.75;
@@ -55,7 +59,7 @@ export async function recordPayment(db: Db, input: RecordPaymentInput, now = new
   requireNotFuture(input.occurredAt, now);
   const name = input.payerName.trim().replace(/\s+/g, " ");
   if (name.length < 2) throw new ServiceError(input.source === "bank" ? "Enter who sent it (e.g. the church)." : "Enter who paid.", "payerName");
-  const receipt = input.source === "cash" ? null : cleanReceipt(input.receipt);
+  const receipt = input.source === "cash" ? null : requireReceipt(input.receipt);
   const type = input.source === "bank" ? "church_support" : "payment_in";
   if (input.source === "bank" && !input.lines?.length) throw new ServiceError("Say what the church support is for: an activity or the kitty.", "lines");
 
@@ -64,9 +68,11 @@ export async function recordPayment(db: Db, input: RecordPaymentInput, now = new
     const account = await accountBySlug(tx, input.source === "cash" ? "cash" : "wallet");
     if (receipt) {
       const dupe = await txs.findDuplicate(tx, receipt, type, input.amount, "in");
-      if (dupe) throw new ServiceError(`Receipt ${receipt} for this amount is already recorded.`, "receipt");
+      if (dupe) throw alreadyRecorded(receipt, dupe);
     }
     const t = await txs.insertTransaction(tx, {
+      source: input.entrySource ?? "manual",
+      balanceAfter: input.source === "cash" ? null : (input.balanceAfter ?? null),
       accountId: account.id,
       mpesaReceipt: receipt,
       wallet: input.source === "cash" ? "cash" : "mpesa",

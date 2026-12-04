@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { CalendarDays, ChevronRight, FileText, KeyRound } from "lucide-react";
+import { CalendarDays, ChevronRight, FileText, KeyRound, Scale } from "lucide-react";
 import { getReportsIndex } from "@/lib/data/reports";
 import { formatMonth } from "@/lib/format";
 import { PageHeader, PageSkeleton } from "@/components/dashboard/page-header";
@@ -38,6 +38,14 @@ async function ReportsLoader() {
         ))}
       </Section>
       <div className="flex flex-col gap-(--space-grid)">
+        <Section icon={Scale} title="Balance check" description="Compare the real M-PESA balance and cash count with Hazina's.">
+          <li>
+            <Link href="/reports/balance" className={linkRow}>
+              <span className="flex-1 text-sm font-medium">Check the balance</span>
+              <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+            </Link>
+          </li>
+        </Section>
         <Section icon={KeyRound} title="Handover report" description="Everything a new treasurer needs to take over today.">
           <li>
             <Link href="/reports/handover" className={linkRow}>

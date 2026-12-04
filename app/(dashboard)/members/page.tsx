@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Plus, UserPlus } from "lucide-react";
+import { FileSpreadsheet, Plus, UserPlus } from "lucide-react";
 import { getMembersData } from "@/lib/data/members";
 import { PageHeader, PageSkeleton, headerButton, headerButtonQuiet } from "@/components/dashboard/page-header";
 import { MembersList } from "@/components/members/members-list";
@@ -12,6 +12,9 @@ export default function MembersPage() {
   return (
     <div className="flex flex-col gap-(--space-stack)">
       <PageHeader title="Members" description="The youth in the group, and the payers (parents, guardians, relatives) who pay for them.">
+        <Link href="/transactions/import" className={headerButtonQuiet}>
+          <FileSpreadsheet className="size-4" /> Import
+        </Link>
         <Link href="/members/payers/new" className={headerButtonQuiet}>
           <UserPlus className="size-4" /> Add payer
         </Link>

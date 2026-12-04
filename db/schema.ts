@@ -44,6 +44,8 @@ export const transactionType = pgEnum("transaction_type", [
   "other",
 ]);
 export const transactionStatus = pgEnum("transaction_status", ["unsorted", "sorted", "not_group"]);
+/** How an entry got into Hazina (§8): typed, filled from a pasted SMS, or a spreadsheet backfill. */
+export const entrySource = pgEnum("entry_source", ["manual", "sms_paste", "csv_import"]);
 /** How money went out. */
 export const channel = pgEnum("channel", ["send_money", "pochi", "paybill", "buy_goods", "cash"]);
 export const payerType = pgEnum("payer_type", ["member", "guardian", "both"]);
@@ -252,12 +254,15 @@ export const transactions = pgTable(
     /** A fee points to the transfer it was charged on. */
     parentTransactionId: integer("parent_transaction_id"),
     status: transactionStatus("status").notNull().default("unsorted"),
+    source: entrySource("source").notNull().default("manual"),
     note: text("note"),
     sortedAt: timestamp("sorted_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [
     check("transactions_amount_positive", sql`${t.amount} > 0`),
+    // §10.1b: every M-PESA entry carries its receipt number; only cash has none.
+    check("transactions_receipt_required", sql`${t.wallet} = 'cash' OR ${t.mpesaReceipt} IS NOT NULL`),
     // Duplicate rule (§5.3): receipt + type + amount + direction. Cash entries have no receipt.
     uniqueIndex("transactions_dedupe_idx").on(t.mpesaReceipt, t.type, t.amount, t.direction),
     index("transactions_status_idx").on(t.status, t.occurredAt),
@@ -311,6 +316,30 @@ export const cashDeposits = pgTable(
     primaryKey({ columns: [t.depositTransactionId, t.cashTransactionId] }),
     uniqueIndex("cash_deposits_cash_once_idx").on(t.cashTransactionId),
   ],
+).enableRLS();
+
+/**
+ * Monthly balance check (§10.1c): the treasurer types the real balance (M-PESA app or last SMS,
+ * or the cash counted) and Hazina stores it next to its own calculated balance at that moment.
+ */
+export const balanceChecks = pgTable(
+  "balance_checks",
+  {
+    id: serial("id").primaryKey(),
+    accountId: integer("account_id")
+      .notNull()
+      .references(() => accounts.id),
+    /** The moment the real balance was read. */
+    checkedAt: timestamp("checked_at", { withTimezone: true }).notNull(),
+    actualBalance: cents("actual_balance").notNull(),
+    calculatedBalance: cents("calculated_balance").notNull(),
+    /** actual − calculated: negative means Hazina has more than the real balance (something out is missing). */
+    difference: cents("difference").notNull(),
+    note: text("note"),
+    resolved: boolean("resolved").notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [index("balance_checks_account_time_idx").on(t.accountId, t.checkedAt)],
 ).enableRLS();
 
 /** Small key/value facts about this database, e.g. that it holds demo data. */

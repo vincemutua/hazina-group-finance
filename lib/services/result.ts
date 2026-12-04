@@ -40,10 +40,33 @@ export function requireNotFuture(at: Date, now: Date, field = "occurredAt") {
 
 const RECEIPT = /^[A-Z0-9]{10}$/;
 
-/** M-PESA receipt codes are 10 letters and digits. Optional, but checked when given. */
+/** M-PESA receipt codes are 10 letters and digits. Checked when given (see requireReceipt). */
 export function cleanReceipt(receipt: string | null | undefined, field = "receipt"): string | null {
   const r = (receipt ?? "").trim().toUpperCase();
   if (!r) return null;
   if (!RECEIPT.test(r)) throw new ServiceError("An M-PESA receipt is 10 letters and digits, e.g. TLC4H2X9QZ.", field);
   return r;
 }
+
+/** §10.1b: every M-PESA entry needs its receipt number, so the same payment can't be recorded twice. */
+export function requireReceipt(receipt: string | null | undefined, field = "receipt"): string {
+  const r = cleanReceipt(receipt, field);
+  if (!r) throw new ServiceError("Enter the M-PESA receipt number (e.g. TLC4H2X9QZ). It stops the same transaction being recorded twice.", field);
+  return r;
+}
+
+/** §10.1b: refuse a duplicate and say which entry is already there. */
+export function alreadyRecorded(
+  receipt: string,
+  existing: { occurredAt: Date; amount: number; counterpartyName: string | null; direction: "in" | "out"; status: string },
+  field = "receipt",
+): ServiceError {
+  const when = new Intl.DateTimeFormat("en-KE", { timeZone: "Africa/Nairobi", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(existing.occurredAt);
+  const ksh = `Ksh ${(existing.amount / 100).toLocaleString("en-KE", { maximumFractionDigits: 2 })}`;
+  const who = existing.counterpartyName ? ` ${existing.direction === "in" ? "from" : "to"} ${existing.counterpartyName}` : "";
+  const where = existing.status === "unsorted" ? " It's waiting in To sort." : existing.status === "not_group" ? " It's marked Not group." : "";
+  return new ServiceError(`Already recorded: ${receipt}, ${ksh}${who} on ${when}.${where}`, field);
+}
+
+/** How an entry got into Hazina (§8). */
+export type EntrySource = "manual" | "sms_paste" | "csv_import";

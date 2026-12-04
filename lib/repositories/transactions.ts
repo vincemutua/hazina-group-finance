@@ -31,10 +31,24 @@ export async function transactionsByIds(db: Db, ids: number[], { lock = false } 
 /** The duplicate rule (§5.3): receipt + type + amount + direction. */
 export async function findDuplicate(db: Db, receipt: string, type: TransactionType, amount: number, dir: "in" | "out") {
   const [row] = await db
-    .select({ id: transactions.id, occurredAt: transactions.occurredAt })
+    .select({
+      id: transactions.id,
+      occurredAt: transactions.occurredAt,
+      amount: transactions.amount,
+      counterpartyName: transactions.counterpartyName,
+      direction: transactions.direction,
+      status: transactions.status,
+    })
     .from(transactions)
     .where(and(eq(transactions.mpesaReceipt, receipt), eq(transactions.type, type), eq(transactions.amount, amount), eq(transactions.direction, dir)));
   return row ?? null;
+}
+
+/** Of these receipts, the ones already recorded (any type): to warn before a pasted SMS is entered twice. */
+export async function recordedReceipts(db: Db, receipts: string[]) {
+  if (!receipts.length) return [];
+  const rows = await db.selectDistinct({ receipt: transactions.mpesaReceipt }).from(transactions).where(inArray(transactions.mpesaReceipt, receipts));
+  return rows.map((r) => r.receipt!);
 }
 
 export async function updateTransaction(db: Db, id: number, values: Partial<TransactionInsert>) {

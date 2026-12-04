@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 import { PageHeader, PageSkeleton } from "@/components/dashboard/page-header";
 import { PhaseBadge } from "@/components/activities/phase-badge";
 import { Card, Check, Downloads, Row, Table, Totals, ksh, num, signedKsh } from "@/components/reports/parts";
+import { balanceWords } from "@/lib/reports/words";
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
 
 export const metadata: Metadata = { title: "Monthly report" };
 
@@ -25,6 +27,28 @@ async function Loader({ params }: { params: PageProps<"/reports/monthly/[month]"
   const r = await getMonthlyReport(month);
   if (!r) notFound();
   return <MonthlyView r={r} />;
+}
+
+/** §10.1c: the real balance typed in this month, against Hazina's own figure. */
+function BalanceCard({ r }: { r: MonthlyReport }) {
+  const wallet = balanceWords(r.balance.wallet, "wallet");
+  const cash = balanceWords(r.balance.cash, "cash");
+  const checked = r.balance.wallet != null;
+  return (
+    <Card title="Balance check" aside={<Link href="/reports/balance" className="text-primary underline-offset-4 hover:underline">{checked ? "Checks" : "Check now"}</Link>}>
+      <Row label={wallet.label} value={wallet.value} />
+      {r.balance.cash && <Row label={cash.label} value={cash.value} />}
+      {!checked ? (
+        <p className="text-xs text-muted-foreground">Type the real M-PESA balance at month end to confirm nothing is missing.</p>
+      ) : r.balance.balanced ? (
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><CheckCircle2 className="size-3.5 text-success" aria-hidden /> Balanced: the real balance matches Hazina.</p>
+      ) : (
+        <p role="alert" className="flex items-start gap-1.5 text-xs text-destructive">
+          <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden /> {(r.balance.wallet?.status === "difference" ? r.balance.wallet : r.balance.cash)?.message}
+        </p>
+      )}
+    </Card>
+  );
 }
 
 function MonthlyView({ r }: { r: MonthlyReport }) {
@@ -49,6 +73,8 @@ function MonthlyView({ r }: { r: MonthlyReport }) {
           <Row label={r.current ? "Now" : `At the end (${formatCalendarDay(r.lastDay, { weekday: false })})`} value={ksh(r.closing.total)} strong />
           <Check difference={r.difference} ok="Checked: start + in − out = end." wrong="The month doesn't balance" />
         </Card>
+
+        <BalanceCard r={r} />
 
         <Card title={r.current ? "Where it is now" : "Where it was at the end"}>
           <Row label="Group wallet" value={ksh(r.closing.wallet)} />

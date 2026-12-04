@@ -11,16 +11,29 @@ import type { CashEntry } from "@/lib/data/entries";
 import { cardClass, inputClass, primaryButton, toCents, toKshInput } from "@/components/forms/styles";
 
 /** Link a cash deposit on the group line to the cash entries it covers (requirements §4.4). */
-export function DepositForm({ entries, when, now }: { entries: CashEntry[]; when: Record<number, string>; now: string }) {
+export function DepositForm({
+  entries,
+  when,
+  now,
+  prefill = {},
+}: {
+  entries: CashEntry[];
+  when: Record<number, string>;
+  now: string;
+  /** From a pasted deposit SMS: receipt, amount (cents), "YYYY-MM-DDTHH:mm", balance after. */
+  prefill?: { receipt?: string; amount?: number; at?: string; balance?: number };
+}) {
+  const fromSms = Boolean(prefill.receipt || prefill.amount);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [picked, setPicked] = useState<number[]>(entries.map((e) => e.id));
   const covered = entries.filter((e) => picked.includes(e.id)).reduce((s, e) => s + e.amount, 0);
-  const [amount, setAmount] = useState(covered ? toKshInput(covered) : "");
-  const [amountTouched, setAmountTouched] = useState(false);
-  const [date, setDate] = useState(now.slice(0, 10));
-  const [time, setTime] = useState(now.slice(11, 16));
-  const [receipt, setReceipt] = useState("");
+  const [amount, setAmount] = useState(prefill.amount ? toKshInput(prefill.amount) : covered ? toKshInput(covered) : "");
+  // An amount from the SMS is what was really deposited: don't overwrite it when ticking entries.
+  const [amountTouched, setAmountTouched] = useState(Boolean(prefill.amount));
+  const [date, setDate] = useState((prefill.at ?? now).slice(0, 10));
+  const [time, setTime] = useState((prefill.at ?? now).slice(11, 16));
+  const [receipt, setReceipt] = useState(prefill.receipt ?? "");
   const [error, setError] = useState<{ field?: string; message: string } | null>(null);
 
   const toggle = (id: number) => {
@@ -36,7 +49,7 @@ export function DepositForm({ entries, when, now }: { entries: CashEntry[]; when
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     startTransition(async () => {
-      const result = await addCashDeposit({ occurredAt: `${date}T${time}`, receipt: receipt || null, amount: toCents(amount), cashTransactionIds: picked, note: null });
+      const result = await addCashDeposit({ occurredAt: `${date}T${time}`, receipt: receipt || null, amount: toCents(amount), cashTransactionIds: picked, note: null, fromSms, balanceAfter: prefill.balance ?? null });
       if (!result.ok) {
         setError({ field: result.field, message: result.error });
         toast.error(result.error);
@@ -93,8 +106,8 @@ export function DepositForm({ entries, when, now }: { entries: CashEntry[]; when
 
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="flex flex-col gap-2 sm:col-span-3">
-            <label htmlFor="receipt" className="text-sm font-medium">M-PESA receipt <span className="font-normal text-muted-foreground">(recommended)</span></label>
-            <input id="receipt" value={receipt} onChange={(e) => setReceipt(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10))} placeholder="TLC4H2X9QZ" autoComplete="off" spellCheck={false} aria-invalid={error?.field === "receipt" || undefined} className={cn(inputClass, "font-mono tracking-wider")} />
+            <label htmlFor="receipt" className="text-sm font-medium">M-PESA receipt</label>
+            <input id="receipt" required value={receipt} onChange={(e) => setReceipt(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10))} placeholder="TLC4H2X9QZ" autoComplete="off" spellCheck={false} aria-invalid={error?.field === "receipt" || undefined} className={cn(inputClass, "font-mono tracking-wider")} />
             {error?.field === "receipt" && <p className="text-sm text-destructive" role="alert">{error.message}</p>}
           </div>
           <div className="flex flex-col gap-2">
