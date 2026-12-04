@@ -5,13 +5,15 @@ import { toast } from "sonner";
 import { LoaderCircle, UserPlus, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatKsh } from "@/lib/format";
+import { titleCase } from "@/lib/names";
 import { addExpected, addRegisteredMembers, setParticipant } from "@/lib/activities/actions";
 import type { MemberOption } from "@/lib/data/members";
 import { chip, secondaryButton } from "@/components/forms/styles";
 import { MemberPicker } from "@/components/members/member-picker";
 import { STANDING, type Standing } from "./standing";
 
-type Participant = { memberId: number; name: string; standing: Standing; paid: number; balance: number };
+/** paidBy: people other than the member who paid toward this (empty when they paid for themselves). */
+type Participant = { memberId: number; name: string; standing: Standing; paid: number; balance: number; paidBy: string[] };
 
 const ORDER: Standing[] = ["not_paid", "partial", "late", "paid", "withdrawn"];
 
@@ -101,7 +103,12 @@ export function Participants({
         <ul className="flex flex-col gap-px overflow-hidden rounded-(--radius-inner) bg-border ring-1 ring-border">
           {shown.map((p) => (
             <li key={p.memberId} className="flex items-center gap-3 bg-card px-3.5 py-3">
-              <span className="min-w-0 flex-1 truncate text-sm font-medium">{p.name}</span>
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="truncate text-sm font-medium">{p.name}</span>
+                {p.paidBy.length > 0 && (
+                  <span className="truncate text-xs text-muted-foreground">Paid by {p.paidBy.map(titleCase).join(", ")}</span>
+                )}
+              </span>
               <span className="hidden text-sm text-muted-foreground tabular sm:block">
                 {formatKsh(p.paid, { decimals: false })}
                 {p.balance > 0 && p.standing !== "withdrawn" && <> · owes {formatKsh(p.balance, { decimals: false })}</>}

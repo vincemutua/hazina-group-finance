@@ -3,7 +3,7 @@
 
 import { and, asc, eq, gt, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import type { Db } from "@/db/client";
-import { activities, activityParticipants, activityServices, allocations, members, transactions } from "@/db/schema";
+import { activities, activityParticipants, activityServices, allocations, members, payerMembers, payers, transactions } from "@/db/schema";
 
 type ActivityInsert = typeof activities.$inferInsert;
 type ServiceInsert = Omit<typeof activityServices.$inferInsert, "activityId">;
@@ -110,6 +110,35 @@ export async function paidByMember(db: Db, activityId: number) {
     .where(and(live, eq(allocations.activityId, activityId), eq(transactions.direction, "in"), sql`${allocations.memberId} IS NOT NULL`))
     .groupBy(allocations.memberId);
   return rows.map((r) => ({ memberId: r.memberId!, paid: n(r.paid), late: Boolean(r.late), lastPaidAt: new Date(r.lastPaidAt) }));
+}
+
+/**
+ * Who paid for each member when it wasn't the member themselves (e.g. SALOME MUTUKU for Alice
+ * and Gloria), in the order they first paid. A payer counts as "self" when linked to that member
+ * as self, or recorded as the member's own payer.
+ */
+export async function otherPayersByMember(db: Db, activityId: number) {
+  const rows = await db
+    .select({ memberId: allocations.memberId, name: payers.displayName })
+    .from(allocations)
+    .innerJoin(transactions, eq(transactions.id, allocations.transactionId))
+    .innerJoin(payers, eq(payers.id, transactions.payerId))
+    .innerJoin(members, eq(members.id, allocations.memberId))
+    .leftJoin(payerMembers, and(eq(payerMembers.payerId, payers.id), eq(payerMembers.memberId, allocations.memberId)))
+    .where(
+      and(
+        live,
+        eq(allocations.activityId, activityId),
+        eq(transactions.direction, "in"),
+        sql`${payerMembers.relationship} IS DISTINCT FROM 'self'`,
+        sql`${members.payerId} IS DISTINCT FROM ${payers.id}`,
+      ),
+    )
+    .groupBy(allocations.memberId, payers.id, payers.displayName)
+    .orderBy(sql`MIN(${transactions.occurredAt})`);
+  const map = new Map<number, string[]>();
+  for (const r of rows) map.set(r.memberId!, [...(map.get(r.memberId!) ?? []), r.name]);
+  return map;
 }
 
 /** Money out per budget line (null = not linked to a service, e.g. M-PESA fees). */
