@@ -171,12 +171,13 @@ export type ParticipantStanding = "paid" | "late" | "partial" | "not_paid" | "wi
 export async function activityStatus(db: Db, id: number, now = new Date()) {
   const a = await repo.activityById(db, id);
   if (!a) return null;
-  const [services, spentBy, participants, paid, totalsMap] = await Promise.all([
+  const [services, spentBy, participants, paid, totalsMap, others] = await Promise.all([
     repo.servicesOf(db, id),
     repo.spentByService(db, id),
     repo.participantsOf(db, id),
     repo.paidByMember(db, id),
     repo.activityTotals(db, [id]),
+    repo.otherPayersByMember(db, id),
   ]);
   const totals = totalsMap.get(id) ?? { collected: 0, spent: 0 };
   const paidBy = new Map(paid.map((p) => [p.memberId, p]));
@@ -187,7 +188,7 @@ export async function activityStatus(db: Db, id: number, now = new Date()) {
     const amount = got?.paid ?? 0;
     const standing: ParticipantStanding =
       p.status === "withdrawn" ? "withdrawn" : amount >= a.feePerMember ? (got?.late ? "late" : "paid") : amount > 0 ? "partial" : "not_paid";
-    return { memberId: p.memberId, name: p.fullName, standing, paid: amount, balance: a.feePerMember - amount, lastPaidAt: got?.lastPaidAt ?? null };
+    return { memberId: p.memberId, name: p.fullName, standing, paid: amount, balance: a.feePerMember - amount, lastPaidAt: got?.lastPaidAt ?? null, paidBy: others.get(p.memberId) ?? [] };
   });
   const counted = people.filter((p) => p.standing !== "withdrawn");
   const fromMembers = paid.reduce((s, p) => s + p.paid, 0);
