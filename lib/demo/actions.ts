@@ -15,12 +15,14 @@ export async function resetDemo(): Promise<Result<{ members: number; activities:
   const result = await attempt("resetDemo", async () => {
     await requireResettableDemo(db);
     // The scenario is loaded only here, on demand: no other page carries the demo data.
-    const { loadDemo } = await import("@/db/seed/load");
+    // It's built in memory first, then copied across in a few bulk inserts (db/seed/snapshot.ts).
+    const { buildDemoSnapshot, copyDemoSnapshot } = await import("@/db/seed/snapshot");
+    const snapshot = await buildDemoSnapshot();
     // One transaction: if anything fails, the books stay exactly as they were.
     const loaded = await db.transaction(async (tx) => {
       const t = tx as unknown as typeof db;
       await requireResettableDemo(t); // checked again inside, in case it changed meanwhile
-      return loadDemo(t);
+      return copyDemoSnapshot(t, snapshot);
     });
     return { members: loaded.members, activities: loaded.activities };
   });

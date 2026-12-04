@@ -6,7 +6,7 @@
 //   npm run seed                 local PGlite database (DATABASE_URL unset)
 //   SEED_ALLOW_REMOTE=1 npm run seed   a remote database (e.g. Supabase): replaces ALL its records
 //
-// The loading itself is in ./load.ts (shared with the Reset demo action). Idempotent: it clears
+// The loading itself is in ./load.ts, run in memory and copied across by ./snapshot.ts (shared with the Reset demo action). Idempotent: it clears
 // the records first (accounts and categories stay), all in one transaction.
 
 import { config } from "dotenv";
@@ -21,12 +21,14 @@ if (process.env.DATABASE_URL && process.env.SEED_ALLOW_REMOTE !== "1") {
 }
 
 const { closeDb, getDb } = await import("../client");
-const { loadDemo } = await import("./load");
+const { buildDemoSnapshot, copyDemoSnapshot } = await import("./snapshot");
 const { activityStatus } = await import("../../lib/services/activities");
 const { getKitty, kittyHistory } = await import("../../lib/services/kitty");
 
 const db = await getDb();
-const loaded = await db.transaction((tx) => loadDemo(tx as typeof db));
+// Built in memory, then copied in a few bulk inserts: fast even against a remote database.
+const snapshot = await buildDemoSnapshot();
+const loaded = await db.transaction((tx) => copyDemoSnapshot(tx as typeof db, snapshot));
 
 // ---- Report: every figure below is calculated by the app's services.
 const fmt = (c: number) => `Ksh ${(c / 100).toLocaleString("en-KE", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
