@@ -4,7 +4,7 @@
 // form shows the result for the treasurer to check. Nothing is saved from here.
 //
 // Wordings handled (names and numbers below are invented):
-//   received      "TLC4H2X9QZ Confirmed.You have received Ksh1,000.00 from JANE WANJIKU 0742***520 on 2/12/26 at 9:14 AM New M-PESA balance is Ksh1,346.48."
+//   received      "TLC4H2X9QZ Confirmed.You have received Ksh1,000.00 from JANE WANJIKU 0712***678 on 2/12/26 at 9:14 AM New M-PESA balance is Ksh1,346.48."
 //   bank transfer the same "received … from", when the sender is a bank (KCB, EQUITY BULK…)
 //   send money    "TLC7K2M1AB Confirmed. Ksh1,700.00 sent to PETER OTIENO 0712345678 on 2/12/26 at 3:05 PM. New M-PESA balance is Ksh… Transaction cost, Ksh23.00."
 //   paybill       "TLC2B3C4DE Confirmed. Ksh2,000.00 sent to KPLC PREPAID for account 12345 on 2/12/26 at 8:00 AM …"
