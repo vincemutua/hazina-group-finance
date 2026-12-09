@@ -95,8 +95,8 @@ export function surname(name: string): string {
 }
 
 /**
- * Phone numbers are kept in M-PESA statement style, "0742***520", whatever form they arrive in
- * ("0742123520", "+254742123520", "254742***520"). Partly masked input keeps its visible digits.
+ * Phone numbers are kept in M-PESA statement style, "0712***678", whatever form they arrive in
+ * ("0712345678", "+254712345678", "254712***678"). Partly masked input keeps its visible digits.
  * Returns "" when there's nothing usable.
  */
 export function maskPhone(raw: string): string {

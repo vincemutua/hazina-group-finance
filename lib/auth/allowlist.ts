@@ -27,7 +27,7 @@ export function isAllowedEmail(email: unknown): email is string {
   return typeof email === "string" && allowedEmails().includes(email.trim().toLowerCase());
 }
 
-/** "m.v…@gmail.com": enough to recognise an address in the logs without writing it out. */
+/** "tre…@example.com" (from treasurer@example.com): enough to recognise an address in the logs without writing it out. */
 export function maskEmail(email: string): string {
   const [user = "", domain = ""] = email.split("@");
   return `${user.slice(0, 3)}…@${domain}`;

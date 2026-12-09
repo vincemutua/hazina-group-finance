@@ -17,11 +17,11 @@ describe("parseMpesaSms", () => {
   });
 
   test("money received, phone before the name", () => {
-    const p = parseMpesaSms("TLC5F6G7HI Confirmed. on 2/12/26 at 9:14 AM Ksh50.00 received from 254742***520 MARY NJERI. New Account balance is Ksh900.00");
+    const p = parseMpesaSms("TLC5F6G7HI Confirmed. on 2/12/26 at 9:14 AM Ksh50.00 received from 254712***678 MARY NJERI. New Account balance is Ksh900.00");
     assert.equal(p.kind, "received");
     assert.equal(p.amount, 5000);
     assert.equal(p.party, "MARY NJERI");
-    assert.equal(p.phone, "0742***520");
+    assert.equal(p.phone, "0712***678");
     assert.equal(p.occurredAt, "2026-12-02T09:14");
   });
 
