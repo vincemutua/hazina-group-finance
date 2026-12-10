@@ -1,7 +1,7 @@
 // Database connection, shared by the app (via db/index.ts) and the CLI scripts.
 //
 //   DATABASE_URL set   -> Postgres (Supabase) through postgres-js
-//   DATABASE_URL unset -> PGlite: real Postgres running in-process, stored in .data/pglite
+//   DATABASE_URL unset -> PGlite: real Postgres running in-process, stored in .data/v4
 //
 // PGlite lets the whole app run locally with no account or install. It is single-process:
 // stop `npm run dev` before running `npm run db:setup` against the same folder.
@@ -11,7 +11,7 @@ import * as schema from "./schema";
 
 export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
-export const PGLITE_DIR = process.env.PGLITE_DIR ?? ".data/pglite";
+export const PGLITE_DIR = process.env.PGLITE_DIR ?? ".data/v4";
 
 export function usingPglite() {
   return !process.env.DATABASE_URL;
