@@ -7,6 +7,7 @@ import { formatDay, formatKsh, formatWhen } from "@/lib/format";
 import { Avatar, Card, Chip, HeroCard, PageHeader, Skeleton, StatTile } from "@/components/cards/card";
 import { Money } from "@/components/cards/money";
 import { StatusChip, TYPE_LABEL } from "@/components/events/event-card";
+import { BudgetCard } from "@/components/events/budget-card";
 import { EventActions } from "@/components/events/event-actions";
 import { MoneyOutList } from "@/components/events/money-out-list";
 import { PaymentsChart } from "@/components/events/payments-chart";
@@ -47,7 +48,9 @@ async function Event({ params }: { params: PageProps<"/events/[id]">["params"] }
               </span>
             )}
             <span className="tabular">
-              {formatKsh(e.amountPerPerson, { decimals: false })} {isCollection ? "guide per person" : "per person"}
+              {e.amountPerPerson === 0 && e.type === "event"
+                ? "Free for members"
+                : `${formatKsh(e.amountPerPerson, { decimals: false })} ${isCollection ? "guide per person" : "per person"}`}
             </span>
           </span>
         }
@@ -104,6 +107,12 @@ async function Event({ params }: { params: PageProps<"/events/[id]">["params"] }
         />
       )}
 
+      {e.type !== "registration" && (
+        <Card title="Budget" subtitle="Planned against what was actually spent">
+          <BudgetCard eventId={e.id} budget={d.budget} compare={d.budgetVsActual} collected={t.collected} fromChurch={t.fromChurch} editable={open} closed={!!e.closedAt} />
+        </Card>
+      )}
+
       <div className="grid gap-(--space-grid) lg:grid-cols-2">
         <Card title="Payments over time" subtitle="Running total of money in">
           <PaymentsChart data={d.series} />
@@ -136,7 +145,9 @@ function WhoPaid({ d }: { d: EventDetail }) {
   return (
     <Card title="Who has paid" subtitle={`${d.totals.paidCount} · oldest first`}>
       {d.paid.length === 0 && d.church.length === 0 && d.others.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nobody yet. Record payments with + Record.</p>
+        <p className="text-sm text-muted-foreground">
+          {d.event.amountPerPerson === 0 && d.event.type === "event" ? "Free for members. Money from the church shows here once it comes in." : "Nobody yet. Record payments with + Record."}
+        </p>
       ) : (
         <div className="flex max-h-[28rem] flex-col gap-4 overflow-y-auto pr-1">
           {groups.map(

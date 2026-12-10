@@ -4,6 +4,7 @@ import { events, outBreakdown, paymentMembers, paymentsIn, paymentsOut, people }
 import { eventStatus, type EventStatus, type EventTab } from "@/lib/events/status";
 import { eatToday } from "@/lib/format";
 import { allProviders } from "@/lib/services/money-out";
+import { compareBudget, getBudget } from "@/lib/services/events";
 import { balancesAt, emptyTotals, eventTotals, spendingByItem, type EventTotals } from "@/lib/repositories/totals";
 import { readDb } from "./read";
 
@@ -28,13 +29,14 @@ export async function getEventDetail(id: number) {
   const [e] = await db.select().from(events).where(eq(events.id, id));
   if (!e) return null;
 
-  const [ins, outs, items, totalsMap, balances, provs] = await Promise.all([
+  const [ins, outs, items, totalsMap, balances, provs, budget] = await Promise.all([
     db.select().from(paymentsIn).where(eq(paymentsIn.eventId, id)).orderBy(asc(paymentsIn.paidAt), asc(paymentsIn.id)),
     db.select().from(paymentsOut).where(eq(paymentsOut.eventId, id)).orderBy(asc(paymentsOut.paidAt), asc(paymentsOut.id)),
     spendingByItem(db, { eventId: id }),
     eventTotals(db, [id]),
     balancesAt(db),
     allProviders(db),
+    getBudget(db, id),
   ]);
   const totals = totalsMap.get(id) ?? emptyTotals();
 
@@ -92,6 +94,8 @@ export async function getEventDetail(id: number) {
     moneyOut,
     items,
     remaining: result,
+    budget: budget.map((b) => ({ item: b.item, amount: b.amount })),
+    budgetVsActual: compareBudget(budget, items),
     providers: provs.map((p) => ({ name: p.name, item: p.usualItem })),
     costPerPerson: totals.paidCount ? Math.round(totals.spent / totals.paidCount) : null,
     /** What closing would show now: kitty before → after. */

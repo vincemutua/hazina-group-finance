@@ -70,7 +70,7 @@ export function EventForm({ id, initial, amountLocked }: { id?: number; initial?
             label={type === "collection" ? "Guide amount per person (Ksh)" : "Amount per person (Ksh)"}
             htmlFor="amountPerPerson"
             error={errors.amountPerPerson?.message}
-            hint={amountLocked ? "People have already paid, so this can't change." : undefined}
+            hint={amountLocked ? "People have already paid, so this can't change." : type === "event" ? "0 if the church covers everything; a smaller amount if it covers part." : undefined}
           >
             <input id="amountPerPerson" {...register("amountPerPerson")} inputMode="decimal" placeholder="e.g. 1,200" readOnly={amountLocked} className={cn(inputClass, "tabular")} aria-invalid={!!errors.amountPerPerson} />
           </Field>
