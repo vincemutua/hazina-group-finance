@@ -7,6 +7,8 @@ import type { Db } from "../db/client";
 import { loadDemo } from "../db/seed/load";
 import { balancesAt, eventTotals, flows } from "../lib/repositories/totals";
 import { isDemo } from "../lib/services/settings";
+import { balancesNow, loadLedger, monthly } from "../lib/repositories/ledger";
+import { monthRange } from "../lib/format";
 
 let db: Db;
 let close: () => Promise<void>;
@@ -42,4 +44,18 @@ test("the same every run", async () => {
   } finally {
     await done();
   }
+});
+
+test("the ledger (Home and Kitty pages) agrees with the totals", async () => {
+  const ledger = await loadLedger(db);
+  const b = await balancesAt(db);
+  expect(balancesNow(ledger)).toEqual({ kitty: b.kitty, cashOnHand: b.cashOnHand });
+  const months = monthly(ledger, 12, eat("2026-12-10 12:00"));
+  expect(months).toHaveLength(12);
+  expect(months.at(-1)!.kitty).toBe(b.kitty);
+  const aug = months.find((m) => m.month === "2026-08")!;
+  const f = await flows(db, monthRange("2026-08").from, monthRange("2026-08").to);
+  expect(aug.moneyIn).toBe(f.inMpesa + f.inCash);
+  expect(aug.moneyOut).toBe(f.outMpesa + f.feesMpesa + f.outCash);
+  expect(aug.kitty).toBe((await balancesAt(db, monthRange("2026-08").to)).kitty);
 });
