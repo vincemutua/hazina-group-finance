@@ -24,6 +24,8 @@
   --color-series-3: var(--series-3);
   --color-series-4: var(--series-4);
   --color-success: var(--success);
+  --color-hero: var(--hero);
+  --color-hero-foreground: var(--hero-foreground);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
@@ -53,39 +55,47 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Neutral palette: whites, greys and blacks. The "primary" colour is an
-   inversion (near-black in light mode, near-white in dark mode), used for the
-   hero card and active pills. Green/red mean good/bad deltas only.
-   Hue is reserved for data (see the --series-* and --seq-* tokens). */
+/* Palette: cool neutrals with one indigo accent.
+   Neutrals carry a faint indigo tint (hue 264) so greys and the accent read as
+   one family. "primary" is the indigo accent: buttons, active tabs and pills,
+   links, focus rings. "hero" is a deep indigo for the one hero card (the group
+   wallet). Green/red mean money in/out and good/bad deltas only; data colour
+   stays in the --series-* and --seq-* tokens.
+   Contrast checked (WCAG): body and muted text, button text, indigo text on
+   white and on its 15% tint, and white on the hero all pass AA (>= 4.5:1) in
+   both modes. */
 :root {
   color-scheme: light;
   --radius: 1.25rem;
 
-  /* Surfaces: off-white page, white cards */
-  --background: oklch(0.972 0 0);
-  --foreground: oklch(0.17 0 0);
+  /* Surfaces: cool off-white page, white cards */
+  --background: oklch(0.975 0.004 264);
+  --foreground: oklch(0.2 0.02 264);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.17 0 0);
+  --card-foreground: oklch(0.2 0.02 264);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.17 0 0);
+  --popover-foreground: oklch(0.2 0.02 264);
 
-  --primary: oklch(0.19 0 0);
-  --primary-foreground: oklch(0.985 0 0);
+  /* Indigo accent (#284ecc) and the deep hero indigo (#1b2f8f) */
+  --primary: oklch(0.48 0.2 266);
+  --primary-foreground: oklch(0.99 0 0);
+  --hero: oklch(0.36 0.16 268);
+  --hero-foreground: oklch(0.99 0 0);
 
-  --secondary: oklch(0.948 0 0);
-  --secondary-foreground: oklch(0.2 0 0);
-  --muted: oklch(0.948 0 0);
-  --muted-foreground: oklch(0.5 0 0);
-  --accent: oklch(0.93 0 0);
-  --accent-foreground: oklch(0.2 0 0);
+  --secondary: oklch(0.955 0.006 264);
+  --secondary-foreground: oklch(0.22 0.02 264);
+  --muted: oklch(0.955 0.006 264);
+  --muted-foreground: oklch(0.5 0.018 264);
+  --accent: oklch(0.94 0.018 266);
+  --accent-foreground: oklch(0.22 0.02 264);
   --destructive: oklch(0.56 0.2 27);
   --success: oklch(0.55 0.13 155);
 
-  --border: oklch(0 0 0 / 8%);
-  --input: oklch(0 0 0 / 12%);
-  --ring: oklch(0.19 0 0 / 35%);
+  --border: oklch(0.25 0.03 264 / 9%);
+  --input: oklch(0.25 0.03 264 / 14%);
+  --ring: oklch(0.48 0.2 266 / 45%);
 
-  /* ---- Data colour (the only colour in the UI) ----
+  /* ---- Data colour ----
      Categorical slots in fixed order, validated with the dataviz skill's
      validate_palette.js against the card surface (#ffffff): all hard checks
      pass; slots 2-4 are < 3:1, so charts carry direct labels + a table view. */
@@ -114,41 +124,44 @@
   --viz-deemph: oklch(0.72 0 0);
 
   --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.17 0 0);
-  --sidebar-primary: oklch(0.19 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.948 0 0);
-  --sidebar-accent-foreground: oklch(0.2 0 0);
-  --sidebar-border: oklch(0 0 0 / 8%);
-  --sidebar-ring: oklch(0.19 0 0 / 35%);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 }
 
 .dark {
   color-scheme: dark;
 
-  /* Surfaces: near-black page, charcoal cards */
-  --background: oklch(0.13 0 0);
-  --foreground: oklch(0.97 0 0);
-  --card: oklch(0.19 0 0);
-  --card-foreground: oklch(0.97 0 0);
-  --popover: oklch(0.215 0 0);
-  --popover-foreground: oklch(0.97 0 0);
+  /* Surfaces: ink page, slate cards (both faintly indigo) */
+  --background: oklch(0.15 0.012 264);
+  --foreground: oklch(0.97 0.004 264);
+  --card: oklch(0.2 0.016 264);
+  --card-foreground: oklch(0.97 0.004 264);
+  --popover: oklch(0.225 0.018 264);
+  --popover-foreground: oklch(0.97 0.004 264);
 
-  --primary: oklch(0.95 0 0);
-  --primary-foreground: oklch(0.16 0 0);
+  /* Light indigo accent (#bed3ff): a tonal button on dark, as in Material You */
+  --primary: oklch(0.87 0.08 268);
+  --primary-foreground: oklch(0.17 0.03 266);
+  --hero: oklch(0.3 0.12 268);
+  --hero-foreground: oklch(0.99 0 0);
 
-  --secondary: oklch(0.25 0 0);
-  --secondary-foreground: oklch(0.97 0 0);
-  --muted: oklch(0.25 0 0);
-  --muted-foreground: oklch(0.68 0 0);
-  --accent: oklch(0.28 0 0);
-  --accent-foreground: oklch(0.97 0 0);
+  --secondary: oklch(0.26 0.016 264);
+  --secondary-foreground: oklch(0.97 0.004 264);
+  --muted: oklch(0.26 0.016 264);
+  --muted-foreground: oklch(0.71 0.018 264);
+  --accent: oklch(0.29 0.03 266);
+  --accent-foreground: oklch(0.97 0.004 264);
   --destructive: oklch(0.7 0.19 22);
   --success: oklch(0.8 0.14 158);
 
-  --border: oklch(1 0 0 / 8%);
-  --input: oklch(1 0 0 / 12%);
-  --ring: oklch(0.95 0 0 / 40%);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.87 0.08 268 / 45%);
 
   /* Same hues stepped for the dark card surface (#141414); all checks pass. */
   --series-1: #338ced;
@@ -173,14 +186,14 @@
   --viz-baseline: #474747;
   --viz-deemph: oklch(0.5 0 0);
 
-  --sidebar: oklch(0.19 0 0);
-  --sidebar-foreground: oklch(0.97 0 0);
-  --sidebar-primary: oklch(0.95 0 0);
-  --sidebar-primary-foreground: oklch(0.16 0 0);
-  --sidebar-accent: oklch(0.25 0 0);
-  --sidebar-accent-foreground: oklch(0.97 0 0);
-  --sidebar-border: oklch(1 0 0 / 8%);
-  --sidebar-ring: oklch(0.95 0 0 / 40%);
+  --sidebar: var(--card);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 }
 
 /* ---- Spacing system ----

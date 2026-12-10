@@ -8,7 +8,7 @@ import { RoundLink } from "./bento-card";
 import { formatKsh } from "@/lib/format";
 
 const config = {
-  balance: { label: "Balance", color: "var(--primary-foreground)" },
+  balance: { label: "Balance", color: "var(--hero-foreground)" },
 } satisfies ChartConfig;
 
 type Point = { label: string; balance: number };
@@ -36,7 +36,7 @@ export function BalanceHero({
   const last = series.length - 1;
 
   return (
-    <section className="relative flex h-full min-w-0 flex-col gap-(--space-stack) overflow-hidden rounded-(--radius-card) bg-primary p-(--space-card) text-primary-foreground">
+    <section className="relative flex h-full min-w-0 flex-col gap-(--space-stack) overflow-hidden rounded-(--radius-card) bg-hero bg-[radial-gradient(120%_90%_at_100%_0%,oklch(1_0_0/12%),transparent_60%)] p-(--space-card) text-hero-foreground">
       <header className="flex min-h-9 items-start justify-between gap-3">
         <div className="pt-1.5">
           <h2 className="text-sm font-medium">Group wallet</h2>
@@ -45,7 +45,7 @@ export function BalanceHero({
         <RoundLink
           href="/kitty"
           label="the kitty breakdown"
-          className="bg-primary-foreground/10 ring-primary-foreground/15 hover:bg-primary-foreground hover:text-primary"
+          className="bg-hero-foreground/10 ring-hero-foreground/15 hover:bg-hero-foreground hover:text-hero"
         />
       </header>
 
@@ -59,7 +59,7 @@ export function BalanceHero({
 
       <ChartContainer
         config={config}
-        className="-mx-(--space-card) aspect-auto min-h-28 flex-1 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-primary-foreground/40"
+        className="-mx-(--space-card) aspect-auto min-h-28 flex-1 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-hero-foreground/40"
       >
         <AreaChart data={series} margin={{ top: 8, right: 14, bottom: 4, left: 0 }}>
           <XAxis dataKey="label" hide />
@@ -84,19 +84,19 @@ export function BalanceHero({
                   cy={p.cy}
                   r={4}
                   fill="var(--color-balance)"
-                  stroke="var(--primary)"
+                  stroke="var(--hero)"
                   strokeWidth={2}
                 />
               ) : (
                 <g key={p.index} />
               )
             }
-            activeDot={{ r: 4, fill: "var(--color-balance)", stroke: "var(--primary)", strokeWidth: 2 }}
+            activeDot={{ r: 4, fill: "var(--color-balance)", stroke: "var(--hero)", strokeWidth: 2 }}
           />
         </AreaChart>
       </ChartContainer>
 
-      <dl className="grid grid-cols-3 gap-3 border-t border-primary-foreground/15 pt-(--space-stack) text-xs">
+      <dl className="grid grid-cols-3 gap-3 border-t border-hero-foreground/15 pt-(--space-stack) text-xs">
         <Stat label="Kitty" cents={kitty} />
         <Stat label="Held for activities" cents={held} />
         <Stat label="Not yet sorted" cents={notSorted} />
