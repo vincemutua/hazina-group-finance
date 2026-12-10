@@ -2,8 +2,8 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
-  // Node-only libraries used in route handlers (statement parsing, Excel export).
-  serverExternalPackages: ["pdfjs-dist", "exceljs", "@electric-sql/pglite"],
+  // Node-only libraries used in route handlers (Excel export, PGlite).
+  serverExternalPackages: ["exceljs", "@electric-sql/pglite"],
   partialPrefetching: true,
   // Reset demo builds the demo in an in-memory PGlite (db/seed/snapshot.ts), which needs the
   // migration files and PGlite's Postgres build at run time. The Demo data badge is on every page.
