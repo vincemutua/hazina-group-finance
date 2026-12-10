@@ -1,4 +1,4 @@
-// Reads M-PESA confirmation SMS pasted by the treasurer (requirements §10.1a) and pulls out
+// Reads M-PESA confirmation SMS pasted by the treasurer (requirements §3, §4) and pulls out
 // what it can: receipt, amount, name, masked phone, date and time, direction, transaction type,
 // charge and the new balance. Safaricom's wording varies, so every field is optional and the
 // form shows the result for the treasurer to check. Nothing is saved from here.
@@ -12,7 +12,7 @@
 //   pochi         "sent to NAME on …" with no phone number and no account (a Pochi la Biashara hides the number)
 //   deposit       "TLD1E2F3GH Confirmed. On 2/12/26 at 3:00 PM Give Ksh2,000.00 cash to JOY SHOP New M-PESA balance is …"
 // Anything else is "unknown": the form falls back to manual entry and keeps the text as a note.
-// Wordings still to confirm with real (anonymised) messages: requirements §12.
+// Wordings still to confirm with real (anonymised) messages: the bank transfer and the cash deposit.
 
 import { maskPhone } from "@/lib/names";
 
