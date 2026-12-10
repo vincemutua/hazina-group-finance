@@ -7,7 +7,7 @@ import { LoaderCircle, UserCheck, UserPlus } from "lucide-react";
 import type { ParsedSms } from "@/lib/sms/parse";
 import type { RecordOptions } from "@/lib/data/record";
 import { recordMoneyInAction } from "@/lib/actions/money";
-import { formatDay, formatKsh, toCents } from "@/lib/format";
+import { centsToInput, formatDay, formatKsh, toCents } from "@/lib/format";
 import { normalizeName, titleCase } from "@/lib/names";
 import { splitEvenly } from "@/lib/money/split";
 import { moneyInSchema, MEMBER_PURPOSES, PURPOSE_LABEL, PURPOSES, type MoneyInForm, type MoneyInValues, type Purpose } from "@/lib/validation/schemas";
@@ -16,9 +16,6 @@ import { ChipChoice, Field, FormSection, inputClass, Segmented } from "@/compone
 import { MemberPicker } from "./member-picker";
 import { Recorded } from "./success";
 import { cn } from "@/lib/utils";
-
-/** Cents → what goes in the amount box ("1200" or "1200.50"). */
-export const centsToInput = (c: number) => (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
 
 /**
  * Record money in (requirements §3): paste the SMS → third party yes / no → what it's for →
