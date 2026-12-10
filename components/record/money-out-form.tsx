@@ -7,13 +7,12 @@ import { LoaderCircle, Plus, Trash2 } from "lucide-react";
 import type { ParsedSms } from "@/lib/sms/parse";
 import type { RecordOptions } from "@/lib/data/record";
 import { recordMoneyOutAction } from "@/lib/actions/money";
-import { formatDay, formatKsh, toCents } from "@/lib/format";
+import { centsToInput, formatDay, formatKsh, toCents } from "@/lib/format";
 import { normalizeName, titleCase } from "@/lib/names";
 import { ITEMS } from "@/lib/money/split";
 import { moneyOutSchema, type MoneyOutForm as MoneyOutInput, type MoneyOutValues } from "@/lib/validation/schemas";
 import { buttonPrimary, buttonQuiet } from "@/components/cards/card";
 import { ChipChoice, Field, FormSection, inputClass, Segmented } from "@/components/forms/controls";
-import { centsToInput } from "./money-in-form";
 import { Recorded } from "./success";
 import { cn } from "@/lib/utils";
 

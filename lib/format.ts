@@ -31,6 +31,9 @@ export function toCents(input: string | number): number | null {
   return Math.round(Number(s) * 100);
 }
 
+/** Cents → what goes in an amount box ("1200" or "1200.50"). */
+export const centsToInput = (c: number) => (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
+
 /** Today's date in Nairobi, "YYYY-MM-DD". */
 export function eatToday(now = new Date()) {
   return formatInTimeZone(now, EAT, "yyyy-MM-dd");
