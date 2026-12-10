@@ -10,6 +10,7 @@ import { Money } from "@/components/dashboard/money";
 import { CollectionMeter, PhaseBadge } from "@/components/activities/phase-badge";
 import { ActivityActions } from "@/components/activities/activity-actions";
 import { Participants } from "@/components/activities/participants";
+import { UNLINKED_SPENDING, budgetItemDetails } from "@/lib/reports/words";
 
 export const metadata: Metadata = { title: "Activity" };
 
@@ -82,34 +83,61 @@ function ActivityView({ d }: { d: ActivityDetail }) {
       </div>
 
       {(s.budget.length > 0 || s.unbudgetedSpent > 0) && (
-        <section className="flex flex-col gap-3 rounded-(--radius-card) bg-card p-(--space-card) ring-1 ring-border">
-          <h2 className="text-sm font-medium">Budget vs spent</h2>
+        <section aria-labelledby="budget-heading" className="flex flex-col gap-3 rounded-(--radius-card) bg-card p-(--space-card) ring-1 ring-border">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 id="budget-heading" className="text-sm font-medium">Budget</h2>
+              {s.budget.length > 0 && (
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {s.budget.length} {s.budget.length === 1 ? "item" : "items"}
+                  {a.expectedHeadcount ? ` · ${a.expectedHeadcount} people` : ""}
+                </p>
+              )}
+            </div>
+            {s.budget.length > 0 && <Money cents={s.plannedTotal} className="text-2xl" />}
+          </div>
           <table className="w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-muted-foreground">
-                <th className="py-2 font-normal">Line</th>
-                <th className="py-2 text-right font-normal">Planned</th>
+                <th className="py-2 font-normal">Item</th>
+                <th className="py-2 text-right font-normal">Budget</th>
                 <th className="py-2 text-right font-normal">Spent</th>
               </tr>
             </thead>
             <tbody className="tabular">
-              {s.budget.map((b) => (
-                <tr key={b.id} className="border-t border-border">
-                  <td className="py-2.5">
-                    {b.name} <span className="text-xs text-muted-foreground">{b.basis === "total" ? "fixed" : "per member"}</span>
-                  </td>
-                  <td className="py-2.5 text-right">{formatKsh(b.planned, { decimals: false })}</td>
-                  <td className={`py-2.5 text-right ${b.spent > b.planned ? "text-destructive" : ""}`}>{formatKsh(b.spent, { decimals: false })}</td>
-                </tr>
-              ))}
+              {s.budget.map((b) => {
+                const details = budgetItemDetails(b);
+                return (
+                  <tr key={b.id} className="border-t border-border align-top">
+                    <td className="py-2.5 pr-3">
+                      {b.name}
+                      {details && <span className="block text-xs text-muted-foreground">{details}</span>}
+                    </td>
+                    <td className="py-2.5 text-right">{formatKsh(b.planned, { decimals: false })}</td>
+                    <td className={`py-2.5 text-right ${b.spent > b.planned ? "text-destructive" : ""}`}>{b.spent ? formatKsh(b.spent, { decimals: false }) : "–"}</td>
+                  </tr>
+                );
+              })}
               {s.unbudgetedSpent > 0 && (
-                <tr className="border-t border-border">
-                  <td className="py-2.5 text-muted-foreground">Other costs and M-PESA fees</td>
+                <tr className="border-t border-border align-top">
+                  <td className="py-2.5 pr-3">
+                    {UNLINKED_SPENDING}
+                    <span className="block text-xs text-muted-foreground">Sent to the organising secretary, M-PESA charges</span>
+                  </td>
                   <td className="py-2.5 text-right text-muted-foreground">–</td>
                   <td className="py-2.5 text-right">{formatKsh(s.unbudgetedSpent, { decimals: false })}</td>
                 </tr>
               )}
             </tbody>
+            {s.budget.length > 0 && (
+              <tfoot className="tabular">
+                <tr className="border-t-2 border-border font-medium">
+                  <td className="py-2.5">Total</td>
+                  <td className="py-2.5 text-right">{formatKsh(s.plannedTotal, { decimals: false })}</td>
+                  <td className={`py-2.5 text-right ${s.spent > s.plannedTotal ? "text-destructive" : ""}`}>{formatKsh(s.spent, { decimals: false })}</td>
+                </tr>
+              </tfoot>
+            )}
           </table>
         </section>
       )}

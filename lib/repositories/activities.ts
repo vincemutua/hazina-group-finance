@@ -35,13 +35,31 @@ export async function openActivities(db: Db) {
   return db.select().from(activities).where(eq(activities.status, "open")).orderBy(asc(activities.activityDate), asc(activities.id));
 }
 
-export async function replaceServices(db: Db, activityId: number, services: ServiceInsert[]) {
-  await db.delete(activityServices).where(eq(activityServices.activityId, activityId));
+export async function insertServices(db: Db, activityId: number, services: ServiceInsert[]) {
   if (services.length) await db.insert(activityServices).values(services.map((s) => ({ ...s, activityId })));
 }
 
+export async function updateService(db: Db, id: number, values: Partial<ServiceInsert>) {
+  await db.update(activityServices).set(values).where(eq(activityServices.id, id));
+}
+
+export async function deleteServices(db: Db, ids: number[]) {
+  if (ids.length) await db.delete(activityServices).where(inArray(activityServices.id, ids));
+}
+
+/** How many cost allocations point at each of these budget items. */
+export async function linkedCostsByService(db: Db, ids: number[]) {
+  if (!ids.length) return new Map<number, number>();
+  const rows = await db
+    .select({ id: allocations.activityServiceId, count: sql<number>`count(*)` })
+    .from(allocations)
+    .where(inArray(allocations.activityServiceId, ids))
+    .groupBy(allocations.activityServiceId);
+  return new Map(rows.map((r) => [r.id!, n(r.count)]));
+}
+
 export async function servicesOf(db: Db, activityId: number) {
-  return db.select().from(activityServices).where(eq(activityServices.activityId, activityId)).orderBy(asc(activityServices.id));
+  return db.select().from(activityServices).where(eq(activityServices.activityId, activityId)).orderBy(asc(activityServices.position), asc(activityServices.id));
 }
 
 export async function serviceById(db: Db, id: number) {

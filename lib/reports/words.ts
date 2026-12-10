@@ -1,8 +1,23 @@
 // Words shared by the report screens, PDFs and Excel files, so they all read the same.
 
+import { formatKsh } from "@/lib/format";
+
 export const PHASE_LABEL: Record<string, string> = { planned: "Planned", collecting: "Collecting", past_deadline: "Past deadline", closed: "Closed" };
 
 export const STANDING_LABEL: Record<string, string> = { paid: "Paid", late: "Paid late", partial: "Partial", not_paid: "Not paid", withdrawn: "Withdrawn" };
+
+/** Spending linked to the activity but not to one budget item (money sent to the organising secretary, M-PESA charges). */
+export const UNLINKED_SPENDING = "Not linked to an item";
+
+/** The working beside a budget item, as in a notebook: "Ksh 800 per person × 35 · 3 crates · Supplier". */
+export function budgetItemDetails(b: { basis: "per_member" | "total"; amount: number; headcount: number; note: string | null; supplier?: string | null }, { supplier = true } = {}) {
+  const parts = [
+    b.basis === "per_member" ? `${formatKsh(b.amount, { decimals: false })} per person × ${b.headcount}` : null,
+    b.note,
+    supplier ? b.supplier : null,
+  ];
+  return parts.filter(Boolean).join(" · ");
+}
 
 /** What an activity cost was for: its budget line, or the charge / refund it is. */
 export function costPurpose(c: { categorySlug: string; member: string | null; service: string | null; note: string | null; category: string }) {

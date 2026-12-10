@@ -44,7 +44,15 @@ async function EditLoader({ params }: { params: PageProps<"/activities/[id]/edit
             feePerMember: a.feePerMember,
             expectedHeadcount: a.expectedHeadcount,
             churchSupportAmount: a.churchSupportAmount,
-            services: d.services.map((s) => ({ name: s.name, basis: s.basis, plannedAmount: s.plannedAmount })),
+            services: d.services.map((s) => ({
+              id: s.id,
+              name: s.name,
+              basis: s.basis,
+              plannedAmount: s.plannedAmount,
+              note: s.note,
+              supplier: s.supplier,
+              locked: (d.status.budget.find((b) => b.id === s.id)?.spent ?? 0) > 0,
+            })),
           }}
         />
       )}

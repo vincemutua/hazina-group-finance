@@ -100,8 +100,8 @@ export type ActivitySeed = {
   deadline: string;
   expectedHeadcount?: number;
   churchSupport?: number;
-  /** Budget lines; with no fee given, the app suggests one from these. */
-  services?: { name: string; basis: "total" | "per_member"; amount: number }[];
+  /** Budget items; with no fee given, the app suggests one from these. */
+  services?: { name: string; basis: "total" | "per_member"; amount: number; note?: string; supplier?: string }[];
   fee?: number;
   /** Members the treasurer lists as expected to take part (beyond those who pay). */
   expected?: "registered" | string[];
@@ -128,9 +128,9 @@ export const activities: ActivitySeed[] = [
     expectedHeadcount: 30,
     churchSupport: 6_000,
     services: [
-      { name: "Transport", basis: "total", amount: 24_000 },
-      { name: "Venue", basis: "total", amount: 9_000 },
-      { name: "Food", basis: "per_member", amount: 900 },
+      { name: "Transport", basis: "total", amount: 24_000, note: "2 shuttles, return", supplier: "Kibwezi Shuttle Services" },
+      { name: "Venue", basis: "total", amount: 9_000, note: "2 nights" },
+      { name: "Food", basis: "per_member", amount: 900, note: "3 meals a day" },
     ],
   },
   {
@@ -143,8 +143,8 @@ export const activities: ActivitySeed[] = [
     deadline: "2026-12-08",
     expectedHeadcount: 36,
     services: [
-      { name: "Transport", basis: "total", amount: 9_000 },
-      { name: "Food", basis: "per_member", amount: 250 },
+      { name: "Transport", basis: "total", amount: 9_000, supplier: "Limuru Shuttle Services" },
+      { name: "Food", basis: "per_member", amount: 250, note: "Lunch and a soda" },
     ],
     expected: "registered",
   },
@@ -158,7 +158,7 @@ export const activities: ActivitySeed[] = [
     deadline: "2026-12-17",
     expectedHeadcount: 35,
     services: [
-      { name: "Venue", basis: "total", amount: 3_000 },
+      { name: "Venue", basis: "total", amount: 3_000, note: "Half day" },
       { name: "Food", basis: "per_member", amount: 300 },
     ],
   },

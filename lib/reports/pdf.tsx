@@ -2,7 +2,7 @@ import "server-only";
 import { Document, Font, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { formatCalendarDay, formatDateTimeEAT, formatKsh, formatMonth } from "@/lib/format";
 import type { ActivityReport, HandoverReport, MonthlyReport } from "@/lib/services/reports";
-import { PHASE_LABEL, STANDING_LABEL, balanceWords, costPurpose } from "./words";
+import { PHASE_LABEL, STANDING_LABEL, UNLINKED_SPENDING, balanceWords, budgetItemDetails, costPurpose } from "./words";
 
 // PDF versions of the reports (requirements §11 phase 5), A4, built from the same report data
 // as the screens. The standard PDF fonts only cover Western European characters, so money
@@ -289,15 +289,16 @@ export function ActivityPdf({ r }: { r: ActivityReport }) {
           <Box title="Budget vs actual" wide>
             <Grid
               cols={[
-                { label: "Service", width: 0.34 },
-                { label: "Basis", width: 0.18 },
-                { label: "Planned", width: 0.16, right: true },
+                { label: "Item", width: 0.22 },
+                { label: "Details", width: 0.30 },
+                { label: "Budget", width: 0.16, right: true },
                 { label: "Spent", width: 0.16, right: true },
                 { label: "Difference", width: 0.16, right: true },
               ]}
               rows={[
-                ...st.budget.map((b) => [b.name, b.basis === "per_member" ? "Per member" : "Total", ksh(b.planned), ksh(b.spent), signed(b.planned - b.spent)]),
-                ...(st.unbudgetedSpent > 0 ? [["Not in the budget", "Charges, other", "-", ksh(st.unbudgetedSpent), signed(-st.unbudgetedSpent)]] : []),
+                ...st.budget.map((b) => [b.name, budgetItemDetails(b).replace("−", "-") || "Fixed total", ksh(b.planned), ksh(b.spent), signed(b.planned - b.spent)]),
+                ...(st.unbudgetedSpent > 0 ? [[UNLINKED_SPENDING, "Organising secretary, charges", "-", ksh(st.unbudgetedSpent), "-"]] : []),
+                ["Total", "", ksh(st.plannedTotal), ksh(st.spent), signed(st.plannedTotal - st.spent)],
               ]}
             />
           </Box>
