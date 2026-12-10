@@ -1,7 +1,7 @@
-// SMS paste parser (requirements §10.1a). Every sample is anonymised: invented names, receipts
+// SMS paste parser (requirements §3, §4). Every sample is anonymised: invented names, receipts
 // and phone numbers in Safaricom's wording. Add a sample here for each new wording found.
 
-import { describe, test } from "node:test";
+import { describe, test } from "vitest";
 import assert from "node:assert/strict";
 import { parseMessages, parseMpesaSms, splitMessages } from "./parse";
 

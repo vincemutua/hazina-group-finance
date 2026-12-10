@@ -1,28 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Manrope } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
+const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: { default: "Hazina", template: "%s · Hazina" },
-  description: "Youth group funds: payments, sorting and monthly reports.",
+  description: "The youth group treasurer's assistant: the kitty, events, members and reports.",
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f5f5f5" },
-    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+    { media: "(prefers-color-scheme: light)", color: "#f2f3f5" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0b" },
   ],
   colorScheme: "light dark",
 };
@@ -30,16 +22,12 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // next-themes sets the `dark` class on <html> before paint, so React must not warn about it.
-    <html
-      lang="en"
-      suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
+    <html lang="en" suppressHydrationWarning className={`${manrope.variable} h-full antialiased`}>
       <body className="min-h-full">
         <ThemeProvider>
           {children}
           {/* Above the bottom tab bar on phones. */}
-          <Toaster position="bottom-center" offset={{ bottom: 96 }} mobileOffset={{ bottom: 88 }} />
+          <Toaster position="bottom-center" offset={{ bottom: 96 }} mobileOffset={{ bottom: 92 }} />
         </ThemeProvider>
       </body>
     </html>
