@@ -39,9 +39,9 @@ export function MembersList({ data }: { data: Data }) {
       <div className="grid gap-(--space-grid) sm:grid-cols-3">
         <Stat label="Members" value={String(data.members.length)} />
         <Stat
-          label={data.registration ? `Registered for ${data.year}` : `Registration ${data.year}`}
-          value={data.registration ? `${registered} of ${data.members.length}` : "Not set up"}
-          hint={data.registration ? `${data.registration.name} · ${formatKsh(data.registration.fee, { decimals: false })} each` : "Create it under Activities"}
+          label={data.registration ? `Registered for ${data.year}` : "Registration"}
+          value={data.registration ? `${registered} of ${data.members.length}` : "None yet"}
+          hint={data.registration ? `${data.registration.name} · ${formatKsh(data.registration.fee, { decimals: false })} each` : `Set up this year's registration under Activities`}
         />
         <Stat label="Payers" value={String(data.payerCount)} hint="Members paying for themselves, and parents or guardians" />
       </div>
