@@ -8,7 +8,7 @@ import { eatToday, monthRange, shiftMonth } from "@/lib/format";
 import { balancesAt } from "@/lib/repositories/totals";
 import { recordBalanceCheck } from "@/lib/services/balance";
 import { depositCash } from "@/lib/services/cash";
-import { closeEvent, createEvent, createRegistration } from "@/lib/services/events";
+import { closeEvent, createEvent, createRegistration, setBudget } from "@/lib/services/events";
 import { recordMoneyIn, type MoneyIn } from "@/lib/services/money-in";
 import { recordMoneyOut, type MoneyOut } from "@/lib/services/money-out";
 import { createPerson } from "@/lib/services/people";
@@ -19,7 +19,7 @@ import { chargeFor, MEMBERS, PARENTS, PATRONS } from "./scenario";
 /** Empty every table (the books start again). */
 export async function clearAll(db: Db) {
   await db.execute(
-    sql`TRUNCATE out_breakdown, payment_members, payments_in, payments_out, cash_deposits, events, people, providers, balance_checks, monthly_reports, app_meta RESTART IDENTITY CASCADE`,
+    sql`TRUNCATE event_budget, out_breakdown, payment_members, payments_in, payments_out, cash_deposits, events, people, providers, balance_checks, monthly_reports, app_meta RESTART IDENTITY CASCADE`,
   );
 }
 
@@ -127,6 +127,13 @@ export async function loadDemo(db: Db, now = new Date()) {
 
   // ---- July–August: Team Building (event), church support, money through the chairperson.
   const tb = await createEvent(db, { type: "event", name: "Team Building 2026", venue: "Ngong Hills", eventDate: "2026-08-15", amountPerPerson: ksh(1200) });
+  await setBudget(db, tb.id, [
+    { item: "Transport", amount: ksh(16_000) },
+    { item: "Food", amount: ksh(15_000) },
+    { item: "Entry fee", amount: ksh(6_000) },
+    { item: "Water", amount: ksh(2_000) },
+    { item: "Snacks", amount: ksh(1_500) },
+  ]);
   const tbCash = await collect(tb.id, "event", MEMBERS.slice(0, 30), ksh(1200), "2026-07-01", { cash: ["Victor Mutua", "Lucy Achieng"] });
   await pay({ purpose: "church", eventId: tb.id, payerName: "KCB BANK", amount: ksh(10_000), paidAt: at("2026-07-28", "11:00"), note: "Parish youth budget" });
   await depositCash(db, { paymentIds: tbCash, depositedAt: at("2026-08-10", "17:00"), mpesaRef: ref() }, now);
@@ -159,7 +166,19 @@ export async function loadDemo(db: Db, now = new Date()) {
   // ---- November–December: the current event (payments coming in), and one coming up.
   const party = await createEvent(db, { type: "event", name: "Christmas Party", venue: "Church Hall", eventDate: "2026-12-20", amountPerPerson: ksh(800) });
   await collect(party.id, "event", MEMBERS.slice(0, 18), ksh(800), "2026-11-24", { step: 0.85, cash: ["Moses Kiplagat"] });
+  await setBudget(db, party.id, [
+    { item: "Food", amount: ksh(10_000) },
+    { item: "Decorations", amount: ksh(2_000) },
+    { item: "Snacks", amount: ksh(1_500) },
+  ]);
   await spend({ eventId: party.id, recipientName: "SWEET BITES CAKES", item: "Food", amount: ksh(4000), paidAt: at("2026-12-06", "13:10"), note: "Cake deposit" });
+  // Covered by the church: free for members; the parish shares the budget, the group organizes.
+  const youthDay = await createEvent(db, { type: "event", name: "Youth Day 2027", venue: "Parish grounds", eventDate: "2027-01-24", amountPerPerson: 0 });
+  await setBudget(db, youthDay.id, [
+    { item: "Food", amount: ksh(12_000) },
+    { item: "Sound system", amount: ksh(5_000) },
+    { item: "Water", amount: ksh(1_500) },
+  ]);
   await createEvent(db, { type: "event", name: "Youth Retreat", venue: "Limuru", eventDate: "2027-02-13", amountPerPerson: ksh(2500) });
 
   // ---- Monthly balance checks, January to last month: the real M-PESA balance matched.

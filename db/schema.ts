@@ -51,6 +51,24 @@ export const events = pgTable(
   (t) => [index("events_date_idx").on(t.eventDate)],
 );
 
+/**
+ * The planned budget for an event (e.g. what the church shares): item and amount. The event page
+ * shows it against what was actually spent, item by item.
+ */
+export const eventBudget = pgTable(
+  "event_budget",
+  {
+    id: serial("id").primaryKey(),
+    eventId: integer("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    item: text("item").notNull(),
+    amount: integer("amount").notNull(),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [index("event_budget_event_idx").on(t.eventId)],
+);
+
 /** Cash taken to the line: a transfer, never new income (§3). */
 export const cashDeposits = pgTable(
   "cash_deposits",

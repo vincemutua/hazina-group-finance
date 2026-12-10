@@ -45,8 +45,8 @@ export function EventCard({ e }: { e: EventCardData }) {
           <Money cents={e.totals.collected} decimals={false} className="text-2xl" />
         </div>
         <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground tabular">
-          <Users className="size-4" /> {e.totals.paidCount} paid · {formatKsh(e.amountPerPerson, { decimals: false })}
-          {e.type === "collection" ? " guide" : " each"}
+          <Users className="size-4" /> {e.totals.paidCount} paid ·{" "}
+          {e.amountPerPerson === 0 && e.type === "event" ? "free" : `${formatKsh(e.amountPerPerson, { decimals: false })}${e.type === "collection" ? " guide" : " each"}`}
         </p>
       </div>
     </Link>
