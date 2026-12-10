@@ -79,7 +79,7 @@ export async function loadDemo(db: Db) {
         feePerMember: a.fee != null ? KSH(a.fee) : null,
         expectedHeadcount: a.expectedHeadcount ?? null,
         churchSupportAmount: KSH(a.churchSupport ?? 0),
-        services: (a.services ?? []).map((s) => ({ name: s.name, basis: s.basis, plannedAmount: KSH(s.amount) })),
+        services: (a.services ?? []).map((s) => ({ name: s.name, basis: s.basis, plannedAmount: KSH(s.amount), note: s.note ?? null, supplier: s.supplier ?? null })),
       },
       eat(`${a.collectionStart} 08:00`),
     );

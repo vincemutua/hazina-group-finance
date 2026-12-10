@@ -10,7 +10,7 @@ import { PageHeader, PageSkeleton } from "@/components/dashboard/page-header";
 import { PhaseBadge } from "@/components/activities/phase-badge";
 import { Card, Check, Downloads, Row, Table, ksh, num, signedKsh } from "@/components/reports/parts";
 import { STANDING } from "@/components/activities/standing";
-import { costPurpose } from "@/lib/reports/words";
+import { UNLINKED_SPENDING, budgetItemDetails, costPurpose } from "@/lib/reports/words";
 
 export const metadata: Metadata = { title: "Activity report" };
 
@@ -78,11 +78,11 @@ function ActivityView({ r }: { r: ActivityReport }) {
 
       {s.budget.length > 0 && (
         <Card title="Budget vs actual">
-          <Table head={["Service", "Basis", { label: "Planned", num: true }, { label: "Spent", num: true }, { label: "Difference", num: true }]}>
+          <Table head={["Item", "Details", { label: "Budget", num: true }, { label: "Spent", num: true }, { label: "Difference", num: true }]}>
             {s.budget.map((b) => (
               <tr key={b.id}>
                 <td className="font-medium">{b.name}</td>
-                <td className="text-muted-foreground">{b.basis === "per_member" ? "Per member" : "Total"}</td>
+                <td className="text-muted-foreground">{budgetItemDetails(b) || "Fixed total"}</td>
                 <td className={num}>{ksh(b.planned)}</td>
                 <td className={num}>{ksh(b.spent)}</td>
                 <td className={cn(num, b.spent > b.planned && "text-destructive")}>{signedKsh(b.planned - b.spent)}</td>
@@ -90,13 +90,20 @@ function ActivityView({ r }: { r: ActivityReport }) {
             ))}
             {s.unbudgetedSpent > 0 && (
               <tr>
-                <td className="font-medium">Not in the budget</td>
-                <td className="text-muted-foreground">M-PESA charges, other costs</td>
+                <td className="font-medium">{UNLINKED_SPENDING}</td>
+                <td className="text-muted-foreground">Sent to the organising secretary, M-PESA charges</td>
                 <td className={num}>—</td>
                 <td className={num}>{ksh(s.unbudgetedSpent)}</td>
-                <td className={cn(num, "text-destructive")}>{signedKsh(-s.unbudgetedSpent)}</td>
+                <td className={num}>—</td>
               </tr>
             )}
+            <tr className="font-medium">
+              <td>Total</td>
+              <td />
+              <td className={num}>{ksh(s.plannedTotal)}</td>
+              <td className={num}>{ksh(s.spent)}</td>
+              <td className={cn(num, s.spent > s.plannedTotal && "text-destructive")}>{signedKsh(s.plannedTotal - s.spent)}</td>
+            </tr>
           </Table>
         </Card>
       )}

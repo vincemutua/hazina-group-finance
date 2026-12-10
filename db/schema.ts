@@ -181,7 +181,7 @@ export const activities = pgTable(
   ],
 ).enableRLS();
 
-/** Budget lines: a fixed total (transport, venue) or an amount per member (food). */
+/** Budget items: an amount per person (× expected headcount) or a fixed total. Edited in place, so linked costs stay linked. */
 export const activityServices = pgTable(
   "activity_services",
   {
@@ -191,7 +191,14 @@ export const activityServices = pgTable(
       .references(() => activities.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     basis: serviceBasis("basis").notNull(),
+    /** Per person (× expected headcount) or the fixed total, depending on basis. */
     plannedAmount: cents("planned_amount").notNull(),
+    /** A short detail written beside the item, e.g. "3 crates". */
+    note: text("note"),
+    /** Who is expected to provide it. Reference only: payments usually go through the organising secretary. */
+    supplier: text("supplier"),
+    /** Order as the treasurer entered the items. */
+    position: integer("position").notNull().default(0),
   },
   (t) => [
     check("activity_services_amount_positive", sql`${t.plannedAmount} > 0`),

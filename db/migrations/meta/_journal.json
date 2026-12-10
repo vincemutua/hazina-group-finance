@@ -15,6 +15,13 @@
       "when": 1796377968966,
       "tag": "0001_receipts_source_balance_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796891267545,
+      "tag": "0002_budget_item_details",
+      "breakpoints": true
     }
   ]
 }

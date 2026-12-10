@@ -2,7 +2,7 @@ import "server-only";
 import ExcelJS from "exceljs";
 import { formatMonth } from "@/lib/format";
 import type { ActivityReport, HandoverReport, MonthlyReport } from "@/lib/services/reports";
-import { PHASE_LABEL, STANDING_LABEL, balanceWords, costPurpose } from "./words";
+import { PHASE_LABEL, STANDING_LABEL, UNLINKED_SPENDING, costPurpose, balanceWords } from "./words";
 
 // Excel versions of the reports: one sheet per part, money as real numbers in shillings
 // (formatted #,##0.00) so the treasurer can sum, filter and sort. Dates are real dates in
@@ -211,14 +211,28 @@ export async function activityWorkbook(r: ActivityReport) {
       wb,
       "Budget",
       [
-        { header: "Service", key: "name", width: 24 },
-        { header: "Basis", key: "basis", width: 12 },
-        { header: "Planned", key: "planned", width: 13, money: true },
+        { header: "Item", key: "name", width: 24 },
+        { header: "Priced", key: "basis", width: 12 },
+        { header: "Amount", key: "amount", width: 12, money: true },
+        { header: "People", key: "people", width: 8 },
+        { header: "Budget", key: "planned", width: 13, money: true },
         { header: "Spent", key: "spent", width: 13, money: true },
+        { header: "Note", key: "note", width: 20 },
+        { header: "Supplier", key: "supplier", width: 22 },
       ],
       [
-        ...st.budget.map((b) => ({ name: b.name, basis: b.basis === "per_member" ? "Per member" : "Total", planned: kshNum(b.planned), spent: kshNum(b.spent) })),
-        ...(st.unbudgetedSpent > 0 ? [{ name: "Not in the budget", basis: "", planned: null, spent: kshNum(st.unbudgetedSpent) }] : []),
+        ...st.budget.map((b) => ({
+          name: b.name,
+          basis: b.basis === "per_member" ? "Per person" : "Fixed total",
+          amount: kshNum(b.amount),
+          people: b.basis === "per_member" ? b.headcount : null,
+          planned: kshNum(b.planned),
+          spent: kshNum(b.spent),
+          note: b.note,
+          supplier: b.supplier,
+        })),
+        ...(st.unbudgetedSpent > 0 ? [{ name: UNLINKED_SPENDING, basis: "", amount: null, people: null, planned: null, spent: kshNum(st.unbudgetedSpent), note: "Organising secretary, M-PESA charges", supplier: null }] : []),
+        { name: "Total", basis: "", amount: null, people: null, planned: kshNum(st.plannedTotal), spent: kshNum(st.spent), note: null, supplier: null },
       ],
     );
   const moneyCols: Col[] = [
