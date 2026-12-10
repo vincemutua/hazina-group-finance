@@ -133,6 +133,12 @@ export type MoneyOutValues = z.output<typeof moneyOutSchema>;
 export const breakdownSchema = z.object({ rows: z.array(breakdownRowSchema) });
 export type BreakdownForm = z.input<typeof breakdownSchema>;
 
+/** The planned budget for an event: item and amount per row. */
+export const budgetSchema = z.object({
+  rows: z.array(z.object({ item: z.string().trim().min(2, "Name the item, e.g. Transport.").max(40), amount: positiveShillings() })).max(30),
+});
+export type BudgetForm = z.input<typeof budgetSchema>;
+
 /** Adding or editing an event or collection (§6.1). */
 export const eventSchema = z.object({
   type: z.enum(["event", "collection"]),

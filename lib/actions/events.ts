@@ -1,8 +1,8 @@
 "use server";
 
 import { z } from "zod";
-import { closeEvent, createEvent, deleteEvent, postponeEvent, reopenEvent, restoreEvent, cancelEvent, updateEvent } from "@/lib/services/events";
-import { eventSchema, postponeSchema, type EventForm } from "@/lib/validation/schemas";
+import { closeEvent, createEvent, setBudget, deleteEvent, postponeEvent, reopenEvent, restoreEvent, cancelEvent, updateEvent } from "@/lib/services/events";
+import { budgetSchema, eventSchema, postponeSchema, type BudgetForm, type EventForm } from "@/lib/validation/schemas";
 import { runAction } from "./run";
 
 const idOnly = z.object({ id: z.number().int().positive() });
@@ -45,4 +45,8 @@ export async function eventStateAction(input: z.input<typeof stateSchema>) {
         return { id: v.id };
     }
   });
+}
+
+export async function setBudgetAction(id: number, input: BudgetForm) {
+  return runAction(budgetSchema, input, (db, v) => setBudget(db, id, v.rows));
 }

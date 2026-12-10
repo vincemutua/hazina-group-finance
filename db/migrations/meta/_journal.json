@@ -8,6 +8,13 @@
       "when": 1796907879344,
       "tag": "0000_v4_baseline",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796912144636,
+      "tag": "0001_event_budget",
+      "breakpoints": true
     }
   ]
 }
