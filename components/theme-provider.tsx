@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { ThemeProvider as NextThemesProvider, useTheme } from "next-themes";
 
 /** Keep these in step with `viewport.themeColor` in app/layout.tsx. */
-const THEME_COLOR = { light: "#f5f5f5", dark: "#0a0a0a" } as const;
+const THEME_COLOR = { light: "#f2f3f5", dark: "#0a0a0b" } as const;
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   return (

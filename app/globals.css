@@ -5,47 +5,45 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --font-sans: var(--font-manrope);
+  --font-heading: var(--font-sans);
+
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-series-1: var(--series-1);
-  --color-series-2: var(--series-2);
-  --color-series-3: var(--series-3);
-  --color-series-4: var(--series-4);
-  --color-success: var(--success);
-  --color-hero: var(--hero);
-  --color-hero-foreground: var(--hero-foreground);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Hazina's own tokens (requirements §10.1) */
+  --color-hero: var(--hero);
+  --color-hero-border: var(--hero-border);
+  --color-hero-foreground: var(--hero-foreground);
+  --color-hero-accent: var(--hero-accent);
+  --color-silver: var(--silver);
+  --color-hero-silver: var(--hero-silver);
+  --color-money-in: var(--money-in);
+  --color-money-out: var(--money-out);
+  --color-warning: var(--warning);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -55,155 +53,123 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Palette: cool neutrals with one indigo accent.
-   Neutrals carry a faint indigo tint (hue 264) so greys and the accent read as
-   one family. "primary" is the indigo accent: buttons, active tabs and pills,
-   links, focus rings. "hero" is a deep indigo for the one hero card (the group
-   wallet). Green/red mean money in/out and good/bad deltas only; data colour
-   stays in the --series-* and --seq-* tokens.
-   Contrast checked (WCAG): body and muted text, button text, indigo text on
-   white and on its 15% tint, and white on the hero all pass AA (>= 4.5:1) in
-   both modes. */
+/* Palette: carbon, silver and turquoise (requirements §10.1).
+   Every colour has one meaning: turquoise = the accent and money in, coral = money out.
+   Silver is a detail (labels, decimals, edges), never a big fill.
+   Components use these names only, never raw colour codes. */
 :root {
   color-scheme: light;
-  --radius: 1.25rem;
+  --radius: 1rem;
 
-  /* Surfaces: cool off-white page, white cards */
-  --background: oklch(0.975 0.004 264);
-  --foreground: oklch(0.2 0.02 264);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.2 0.02 264);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.2 0.02 264);
+  --background: #f2f3f5; /* page */
+  --foreground: #0b0c0e; /* text */
+  --card: #ffffff;
+  --card-foreground: #0b0c0e;
+  --popover: #ffffff;
+  --popover-foreground: #0b0c0e;
+  --border: #dadde2; /* card-border */
+  --input: #dadde2;
 
-  /* Indigo accent (#284ecc) and the deep hero indigo (#1b2f8f) */
-  --primary: oklch(0.48 0.2 266);
-  --primary-foreground: oklch(0.99 0 0);
-  --hero: oklch(0.36 0.16 268);
-  --hero-foreground: oklch(0.99 0 0);
+  --primary: #00756d; /* accent / money in */
+  --primary-foreground: #ffffff;
+  --secondary: #eceef1;
+  --secondary-foreground: #0b0c0e;
+  --muted: #eceef1;
+  --muted-foreground: #55585e; /* text-muted */
+  --accent: #e8f3f2;
+  --accent-foreground: #0b0c0e;
+  --destructive: #b4441c;
+  --ring: #00756d;
 
-  --secondary: oklch(0.955 0.006 264);
-  --secondary-foreground: oklch(0.22 0.02 264);
-  --muted: oklch(0.955 0.006 264);
-  --muted-foreground: oklch(0.5 0.018 264);
-  --accent: oklch(0.94 0.018 266);
-  --accent-foreground: oklch(0.22 0.02 264);
-  --destructive: oklch(0.56 0.2 27);
-  --success: oklch(0.55 0.13 155);
+  --hero: #111214; /* carbon */
+  --hero-border: #2a2d32;
+  --hero-foreground: #f5f6f7;
+  --hero-accent: #2de0cc; /* money in on the black hero */
+  --hero-silver: #a9aeb5;
+  --silver: #55585e; /* labels and decimals on cards */
 
-  --border: oklch(0.25 0.03 264 / 9%);
-  --input: oklch(0.25 0.03 264 / 14%);
-  --ring: oklch(0.48 0.2 266 / 45%);
+  --money-in: #00756d;
+  --money-out: #b4441c;
+  --warning: #9a6700;
 
-  /* ---- Data colour ----
-     Categorical slots in fixed order, validated with the dataviz skill's
-     validate_palette.js against the card surface (#ffffff): all hard checks
-     pass; slots 2-4 are < 3:1, so charts carry direct labels + a table view. */
-  --series-1: #257de0; /* blue   */
-  --series-2: #f47230; /* orange */
-  --series-3: #00b894; /* aqua   */
-  --series-4: #f2a600; /* yellow */
-  --chart-1: var(--series-1);
-  --chart-2: var(--series-2);
-  --chart-3: var(--series-3);
-  --chart-4: var(--series-4);
-  --chart-5: oklch(0.78 0 0);
-  /* Sequential (one hue, light -> dark = less -> more) */
-  --seq-0: oklch(0.948 0 0);
-  --seq-1: #cce3fd;
-  --seq-2: #84b9f3;
-  --seq-3: #338ced;
-  --seq-4: #1b64be;
-  --seq-5: #0e3d7e;
-  /* Meter: fill + lighter step of the same ramp as the track */
-  --meter-fill: #257de0;
-  --meter-track: #cce3fd;
-  /* Chart chrome */
-  --viz-grid: #ececec;
-  --viz-baseline: #c2c2c2;
-  --viz-deemph: oklch(0.72 0 0);
+  /* Charts: money in is a turquoise ramp, money out a coral ramp, so colour keeps its meaning. */
+  --in-1: #00756d;
+  --in-2: #1a9488;
+  --in-3: #4fb3a8;
+  --in-4: #8ccfc6;
+  --in-5: #c4e7e2;
+  --out-1: #b4441c;
+  --out-2: #cf6339;
+  --out-3: #e08862;
+  --out-4: #ecb093;
+  --out-5: #f6d6c6;
+  --chart-1: var(--in-1);
+  --chart-2: var(--out-1);
+  --chart-3: var(--in-3);
+  --chart-4: var(--out-3);
+  --chart-5: #a9aeb5;
+  --viz-grid: #e6e8eb;
+  --viz-axis: #8a8f96;
 
-  --sidebar: oklch(1 0 0);
-  --sidebar-foreground: var(--foreground);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: var(--accent);
-  --sidebar-accent-foreground: var(--accent-foreground);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
+  /* Ambient page light: a whisper of silver and turquoise at the top (§10.3). */
+  --glow-1: rgb(0 117 109 / 10%);
+  --glow-2: rgb(169 174 181 / 12%);
 }
 
 .dark {
   color-scheme: dark;
 
-  /* Surfaces: ink page, slate cards (both faintly indigo) */
-  --background: oklch(0.15 0.012 264);
-  --foreground: oklch(0.97 0.004 264);
-  --card: oklch(0.2 0.016 264);
-  --card-foreground: oklch(0.97 0.004 264);
-  --popover: oklch(0.225 0.018 264);
-  --popover-foreground: oklch(0.97 0.004 264);
+  --background: #0a0a0b;
+  --foreground: #e8eaed;
+  --card: #151619;
+  --card-foreground: #e8eaed;
+  --popover: #1b1c20;
+  --popover-foreground: #e8eaed;
+  --border: #2a2d32;
+  --input: #2a2d32;
 
-  /* Light indigo accent (#bed3ff): a tonal button on dark, as in Material You */
-  --primary: oklch(0.87 0.08 268);
-  --primary-foreground: oklch(0.17 0.03 266);
-  --hero: oklch(0.3 0.12 268);
-  --hero-foreground: oklch(0.99 0 0);
+  --primary: #00d2be;
+  --primary-foreground: #0a0a0b;
+  --secondary: #1e2024;
+  --secondary-foreground: #e8eaed;
+  --muted: #1e2024;
+  --muted-foreground: #9ca1a8;
+  --accent: #10292a;
+  --accent-foreground: #e8eaed;
+  --destructive: #ff9a6b;
+  --ring: #00d2be;
 
-  --secondary: oklch(0.26 0.016 264);
-  --secondary-foreground: oklch(0.97 0.004 264);
-  --muted: oklch(0.26 0.016 264);
-  --muted-foreground: oklch(0.71 0.018 264);
-  --accent: oklch(0.29 0.03 266);
-  --accent-foreground: oklch(0.97 0.004 264);
-  --destructive: oklch(0.7 0.19 22);
-  --success: oklch(0.8 0.14 158);
+  --hero: #22252a; /* gunmetal */
+  --hero-border: #4a4f57; /* silver edge */
+  --hero-foreground: #f5f6f7;
+  --hero-accent: #00d2be;
+  --hero-silver: #a9aeb5;
+  --silver: #9ca1a8;
 
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(1 0 0 / 14%);
-  --ring: oklch(0.87 0.08 268 / 45%);
+  --money-in: #00d2be;
+  --money-out: #ff9a6b;
+  --warning: #f2c14e;
 
-  /* Same hues stepped for the dark card surface (#141414); all checks pass. */
-  --series-1: #338ced;
-  --series-2: #e76624;
-  --series-3: #00a888;
-  --series-4: #d28e05;
-  --chart-1: var(--series-1);
-  --chart-2: var(--series-2);
-  --chart-3: var(--series-3);
-  --chart-4: var(--series-4);
-  --chart-5: oklch(0.4 0 0);
-  /* Sequential flips its anchor in dark: low sits near the surface. */
-  --seq-0: oklch(0.25 0 0);
-  --seq-1: #0e3d7e;
-  --seq-2: #1757ac;
-  --seq-3: #257de0;
-  --seq-4: #6aabf1;
-  --seq-5: #b6d5f8;
-  --meter-fill: #338ced;
-  --meter-track: #0e3d7e;
-  --viz-grid: #262626;
-  --viz-baseline: #474747;
-  --viz-deemph: oklch(0.5 0 0);
+  --in-1: #00d2be;
+  --in-2: #00a898;
+  --in-3: #2c8a80;
+  --in-4: #276861;
+  --in-5: #1f4a46;
+  --out-1: #ff9a6b;
+  --out-2: #e57b4d;
+  --out-3: #c26343;
+  --out-4: #934c37;
+  --out-5: #64372b;
+  --chart-5: #4a4f57;
+  --viz-grid: #23262b;
+  --viz-axis: #7d828a;
 
-  --sidebar: var(--card);
-  --sidebar-foreground: var(--foreground);
-  --sidebar-primary: var(--primary);
-  --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: var(--accent);
-  --sidebar-accent-foreground: var(--accent-foreground);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
+  /* Carbon black with a faint turquoise glow in one corner (§10.3). */
+  --glow-1: rgb(0 210 190 / 11%);
+  --glow-2: rgb(169 174 181 / 4%);
 }
 
-/* ---- Spacing system ----
-   One set of responsive tokens drives every tile and card, so gutters,
-   padding and radii stay in proportion from phone to desktop.
-     --space-page-x   page side padding
-     --space-grid     gap between tiles (bento gutter)
-     --space-card     padding inside a tile
-     --space-stack    vertical rhythm between blocks inside a tile
-     --radius-card    tile corner radius; nested surfaces use --radius-inner */
+/* ---- Spacing: one set of responsive tokens for every card ---- */
 :root {
   --space-page-x: 1rem;
   --space-grid: 0.75rem;
@@ -236,17 +202,43 @@
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-foreground;
-  }
-  button:not(:disabled), [role="button"]:not(:disabled) {
-    cursor: pointer;
-  }
   html {
     @apply font-sans;
   }
-  /* Tabular figures keep money columns aligned. */
+  /* Gradients live on the page only; cards stay solid. */
+  body {
+    @apply bg-background text-foreground;
+    background-image:
+      radial-gradient(60rem 36rem at 100% -10%, var(--glow-1), transparent 70%),
+      radial-gradient(48rem 28rem at 0% -10%, var(--glow-2), transparent 70%);
+    background-attachment: fixed;
+    background-repeat: no-repeat;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  /* Money columns line up. */
   .tabular {
     font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Theme switch: a circular reveal from the toggle (View Transitions API), set up in theme-toggle.tsx. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* Respect "reduce motion": no animation for people who asked for less (§10.3). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

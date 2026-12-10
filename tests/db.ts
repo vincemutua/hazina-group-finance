@@ -1,5 +1,5 @@
 // A fresh in-memory Postgres (PGlite) with every migration applied, for service tests.
-// No network and no files: each test gets its own empty books.
+// No network and no files: each test file gets its own empty books.
 
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";

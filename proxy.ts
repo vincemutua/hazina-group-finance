@@ -11,6 +11,9 @@ import { authDisabled, isAllowedEmail } from "@/lib/auth/allowlist";
 const PUBLIC_PATHS = ["/login"];
 
 export async function proxy(request: NextRequest) {
+  // The monthly report job (Vercel Cron) has no session: the route checks CRON_SECRET itself.
+  if (request.nextUrl.pathname.startsWith("/api/cron/")) return NextResponse.next();
+
   // Sign-in switched off (AUTH_DISABLED=true): let every page through, skip /login.
   if (authDisabled()) {
     return request.nextUrl.pathname === "/login" ? NextResponse.redirect(new URL("/", request.url)) : NextResponse.next();

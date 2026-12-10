@@ -1,128 +1,108 @@
-// Money is always integer cents. These helpers only format; they never do float maths on stored values.
+// Money and dates, the same everywhere. Money is whole cents (Ksh × 100); every date and time
+// is read and shown in East Africa Time (requirements §12).
 
-const wholeFormatter = new Intl.NumberFormat("en-KE", { maximumFractionDigits: 0 });
+import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
 
-export type KshParts = { sign: string; whole: string; decimals: string };
+export const EAT = "Africa/Nairobi";
 
-export function kshParts(cents: number): KshParts {
-  const abs = Math.abs(Math.trunc(cents));
-  return {
-    sign: cents < 0 ? "−" : "",
-    whole: wholeFormatter.format(Math.floor(abs / 100)),
-    decimals: "." + String(abs % 100).padStart(2, "0"),
-  };
-}
+const group = new Intl.NumberFormat("en-KE", { maximumFractionDigits: 0 });
 
-/** "Ksh 25,230.00" */
-export function formatKsh(cents: number, { decimals = true } = {}): string {
-  const p = kshParts(cents);
-  return `${p.sign}Ksh ${p.whole}${decimals ? p.decimals : ""}`;
+/** "1,234" and ".50" for 123450 cents: the big number and its small decimals. */
+export function splitKsh(cents: number) {
+  const abs = Math.abs(Math.round(cents));
+  return { whole: group.format(Math.floor(abs / 100)), decimals: "." + String(abs % 100).padStart(2, "0") };
 }
 
 /**
- * Axis ticks in shillings: in full under 10,000 ("0", "2,500"), compact at or above it
- * ("10K", "12.5K"). The unit (Ksh) goes in the chart subtitle, not on every tick.
+ * "Ksh 1,234.50". `sign` adds "+" or "−" (money in / out never relies on colour alone).
+ * `decimals: false` drops the cents ("Ksh 1,235", rounded).
  */
-export function formatAxisKsh(cents: number): string {
-  const shillings = Math.round(cents / 100);
-  if (Math.abs(shillings) >= 10_000) {
-    const k = shillings / 1000;
-    return `${Number.isInteger(k) ? k : k.toFixed(1)}K`;
-  }
-  return wholeFormatter.format(shillings);
+export function formatKsh(cents: number, { decimals = true, sign = false }: { decimals?: boolean; sign?: boolean } = {}) {
+  const prefix = sign ? (cents > 0 ? "+" : cents < 0 ? "−" : "") : cents < 0 ? "−" : "";
+  if (!decimals) return `${prefix}Ksh ${group.format(Math.round(Math.abs(cents) / 100))}`;
+  const { whole, decimals: d } = splitKsh(cents);
+  return `${prefix}Ksh ${whole}${d}`;
 }
 
-/** "Ksh 2.1K" / "Ksh 950": short values for tight direct labels. */
-export function formatKshShort(cents: number): string {
-  const shillings = Math.round(cents / 100);
-  if (Math.abs(shillings) >= 1000) {
-    const k = shillings / 1000;
-    return `Ksh ${k >= 100 ? Math.round(k) : k.toFixed(1)}K`;
-  }
-  return `Ksh ${shillings}`;
+/** Shillings typed by the treasurer ("1,200" or "1200.50") to cents; null if it isn't a number. */
+export function toCents(input: string | number): number | null {
+  const s = String(input).replace(/[,\s]|ksh/gi, "");
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
+  return Math.round(Number(s) * 100);
 }
 
-/** Percentage change, one decimal place. Returns null when there is no baseline. */
-export function percentChange(current: number, previous: number): number | null {
-  if (previous === 0) return null;
-  return Math.round(((current - previous) / previous) * 1000) / 10;
+/** Cents → what goes in an amount box ("1200" or "1200.50"). */
+export const centsToInput = (c: number) => (c % 100 ? (c / 100).toFixed(2) : String(c / 100));
+
+/** Today's date in Nairobi, "YYYY-MM-DD". */
+export function eatToday(now = new Date()) {
+  return formatInTimeZone(now, EAT, "yyyy-MM-dd");
 }
 
-const EAT = "Africa/Nairobi";
-
-const dateTimeFormatter = new Intl.DateTimeFormat("en-GB", {
-  timeZone: EAT,
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-});
-
-const longDateFormatter = new Intl.DateTimeFormat("en-GB", {
-  timeZone: EAT,
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
-
-/** "28 Nov, 09:14" in East Africa Time. Call on the server and pass strings to client components. */
-export function formatDateTimeEAT(at: string | Date): string {
-  return dateTimeFormatter.format(new Date(at));
+/** "YYYY-MM" for a moment, in Nairobi. */
+export function eatMonth(at: Date | string = new Date()) {
+  return formatInTimeZone(typeof at === "string" ? new Date(at) : at, EAT, "yyyy-MM");
 }
 
-/** "Saturday 28 November 2026" in East Africa Time. */
-export function formatLongDateEAT(iso: string): string {
-  return longDateFormatter.format(new Date(iso));
+/** "2026-12-02T09:14" (a time on a Nairobi clock) to the real moment. */
+export function fromEat(local: string) {
+  return fromZonedTime(local.length === 10 ? `${local}T00:00` : local, EAT);
 }
 
-export function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join("");
+/** A moment as "2026-12-02T09:14" on a Nairobi clock (for datetime-local inputs). */
+export function toEatInput(at: Date) {
+  return formatInTimeZone(at, EAT, "yyyy-MM-dd'T'HH:mm");
 }
 
-const utcDayFormatter = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "UTC",
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-});
-const utcShortFormatter = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "UTC",
-  day: "numeric",
-  month: "short",
-});
-
-/** Calendar-date labels for YYYY-MM-DD strings: "Sun 22 Nov" / "22 Nov". */
-export function formatCalendarDay(isoDate: string, { weekday = true } = {}): string {
-  const d = new Date(isoDate + "T00:00:00Z");
-  return (weekday ? utcDayFormatter : utcShortFormatter).format(d).replace(",", "");
+/** "Sat 14 Feb 2026" for a calendar date ("YYYY-MM-DD"). `year: false` drops the year. */
+export function formatDay(isoDate: string, { year = true, weekday = true }: { year?: boolean; weekday?: boolean } = {}) {
+  const d = new Date(`${isoDate}T12:00:00Z`);
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC",
+    weekday: weekday ? "short" : undefined,
+    day: "numeric",
+    month: "short",
+    year: year ? "numeric" : undefined,
+  })
+    .format(d)
+    .replace(",", "");
 }
 
-const eatTime = new Intl.DateTimeFormat("en-GB", { timeZone: EAT, hour: "2-digit", minute: "2-digit", hour12: false });
-const eatDayLabel = new Intl.DateTimeFormat("en-GB", { timeZone: EAT, weekday: "short", day: "numeric", month: "short" });
-const eatYmd = new Intl.DateTimeFormat("en-CA", { timeZone: EAT, year: "numeric", month: "2-digit", day: "2-digit" });
-
-/**
- * "Today, 09:14" / "Yesterday, 21:47" / "Sat 29 Nov, 20:05" in East Africa Time.
- * `today` is the current EAT date (YYYY-MM-DD) from the server, so labels never depend on the device clock.
- */
-export function formatWhenEAT(at: string | Date, today: string): string {
-  const d = new Date(at);
-  const day = eatYmd.format(d);
-  const yesterday = new Date(Date.parse(today + "T00:00:00Z") - 86_400_000).toISOString().slice(0, 10);
-  const label = day === today ? "Today" : day === yesterday ? "Yesterday" : eatDayLabel.format(d).replace(",", "");
-  return `${label}, ${eatTime.format(d)}`;
+/** "14 Feb 2026, 09:14" for a moment, in Nairobi. */
+export function formatWhen(at: Date | string) {
+  return formatInTimeZone(typeof at === "string" ? new Date(at) : at, EAT, "d MMM yyyy, HH:mm");
 }
 
-const monthNameFormatter = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+/** "09:14" for a moment, in Nairobi. */
+export function formatTime(at: Date | string) {
+  return formatInTimeZone(typeof at === "string" ? new Date(at) : at, EAT, "HH:mm");
+}
 
-/** "2026-11" -> "November 2026" */
-export function formatMonth(month: string): string {
-  return monthNameFormatter.format(new Date(`${month}-01T00:00:00Z`));
+/** "December 2026" for "2026-12"; `short` gives "Dec". */
+export function formatMonth(month: string, { short = false }: { short?: boolean } = {}) {
+  const d = new Date(`${month}-15T12:00:00Z`);
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", month: short ? "short" : "long", year: short ? undefined : "numeric" }).format(d);
+}
+
+/** The month before or after "YYYY-MM". */
+export function shiftMonth(month: string, by: number) {
+  const [y, m] = month.split("-").map(Number) as [number, number];
+  const d = new Date(Date.UTC(y, m - 1 + by, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+/** The first moment of a month and of the next one, in Nairobi. */
+export function monthRange(month: string) {
+  return { from: fromEat(`${month}-01`), to: fromEat(`${shiftMonth(month, 1)}-01`) };
+}
+
+/** Whole days from `from` to `to` (both "YYYY-MM-DD"). */
+export function daysBetween(from: string, to: string) {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+}
+
+/** "MW" for "Mary Wanjiku": initials avatars. */
+export function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? (parts.at(-1)?.[0] ?? "") : "")).toUpperCase();
 }
