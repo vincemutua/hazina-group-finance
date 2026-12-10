@@ -4,6 +4,9 @@ import { BottomTabBar } from "@/components/shell/bottom-tab-bar";
 import { AccountMenu, AccountMenuSkeleton } from "@/components/shell/account-menu";
 import { authDisabled } from "@/lib/auth/allowlist";
 import { requireUser } from "@/lib/auth/session";
+import { readDb } from "@/lib/data/read";
+import { demoToolsAllowed, isDemo } from "@/lib/services/settings";
+import { DemoBadge } from "@/components/shell/demo-badge";
 
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
@@ -23,7 +26,19 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 
 async function Account() {
   const user = await requireUser();
+  const demo = await isDemo(await readDb());
+  const badge = demo ? <DemoBadge canReset={demoToolsAllowed()} /> : null;
   if (authDisabled())
-    return <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground ring-1 ring-border">Sign-in off</span>;
-  return <AccountMenu email={user.email} />;
+    return (
+      <>
+        {badge}
+        <span className="rounded-full bg-secondary px-3 py-1 text-xs font-medium text-muted-foreground ring-1 ring-border">Sign-in off</span>
+      </>
+    );
+  return (
+    <>
+      {badge}
+      <AccountMenu email={user.email} />
+    </>
+  );
 }
