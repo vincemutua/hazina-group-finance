@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Download, FileSpreadsheet } from "lucide-react";
 import { getReport } from "@/lib/data/reports";
 import { eatMonth, formatKsh, formatMonth, formatWhen, shiftMonth } from "@/lib/format";
@@ -32,6 +33,7 @@ export default function ReportsPage({ searchParams }: PageProps<"/reports">) {
 
 async function Reports({ searchParams }: { searchParams: PageProps<"/reports">["searchParams"] }) {
   const p = await searchParams;
+  await connection(); // "this month" is read at request time, never baked in while prerendering
   const latest = eatMonth();
   const asked = one(p.month);
   const month = /^\d{4}-\d{2}$/.test(asked) && asked <= latest ? asked : latest;
